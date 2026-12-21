@@ -250,6 +250,69 @@ button { font-family:'DM Sans',sans-serif; }
 .shop-stats { font-size:13px; color:var(--text-muted); margin-bottom:16px; }
 .shop-stats strong { color:var(--accent); }
 
+/* ── Shop at Asda ── */
+.asda-launch {
+  width:100%; display:flex; align-items:center; gap:12px; text-align:left; cursor:pointer;
+  background:var(--green-light); border:1px solid #CFE3D1; border-radius:var(--radius);
+  padding:12px 14px; margin-bottom:16px; transition:all 0.2s; color:var(--text);
+}
+.asda-launch:hover { border-color:var(--green); box-shadow:var(--shadow-sm); }
+.asda-launch-icon { width:36px; height:36px; border-radius:9px; background:var(--green); color:white; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.asda-launch-text { flex:1; display:flex; flex-direction:column; gap:2px; font-size:12px; color:var(--text-muted); min-width:0; }
+.asda-launch-text strong { font-size:14px; color:var(--green); }
+.asda-launch-arrow { font-size:22px; color:var(--green); }
+.modal.asda-modal { max-height:92vh; min-height:60vh; padding:0 0 90px; position:relative; }
+.asda-head { position:sticky; top:0; background:var(--surface); padding:18px 20px 12px; z-index:5; border-bottom:1px solid var(--border); }
+.asda-head-row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.asda-head h2 { margin:0; }
+.asda-progress-text { font-size:13px; color:var(--text-muted); margin:6px 0 8px; }
+.asda-progress-text strong { color:var(--green); }
+.asda-progress { height:6px; background:var(--surface-alt); border-radius:3px; overflow:hidden; }
+.asda-progress-bar { height:100%; background:var(--green); border-radius:3px; transition:width 0.3s; width:0; }
+.asda-tip { margin:12px 20px 0; padding:10px 12px; background:var(--surface-alt); border-radius:var(--radius-sm); font-size:12px; color:var(--text-muted); line-height:1.45; }
+#asdaList { padding:4px 20px 0; }
+.asda-aisle { margin-top:16px; }
+.asda-item { border:1px solid var(--border); border-radius:var(--radius-sm); margin-bottom:6px; background:var(--surface); transition:all 0.2s; }
+.asda-item.opened { border-color:var(--accent); background:var(--accent-light); }
+.asda-row { display:flex; align-items:center; gap:10px; padding:10px 12px; }
+.asda-check { width:24px; height:24px; border:2px solid var(--border); border-radius:50%; flex-shrink:0; cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--surface); transition:all 0.2s; }
+.asda-check:hover { border-color:var(--green); }
+.asda-check.done { background:var(--green); border-color:var(--green); }
+.asda-check.done::after { content:'✓'; color:white; font-size:12px; font-weight:700; }
+.asda-main { flex:1; min-width:0; cursor:pointer; }
+.asda-name { font-size:14px; font-weight:600; }
+.asda-name::first-letter, .shop-item-name::first-letter { text-transform:uppercase; }
+.asda-sub { font-size:11px; color:var(--text-muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.asda-sub.saved { color:var(--green); }
+.asda-qty { text-align:right; flex-shrink:0; cursor:pointer; }
+.asda-qty-main { font-size:13px; font-weight:700; color:var(--accent); white-space:nowrap; }
+.asda-qty-need { font-size:10px; color:var(--text-light); white-space:nowrap; }
+.asda-go { font-size:16px; color:var(--text-light); flex-shrink:0; cursor:pointer; padding:0 2px; }
+.asda-actions { display:flex; gap:14px; padding:0 12px 9px 46px; margin-top:-4px; }
+.asda-link { background:none; border:none; padding:0; font-size:11px; font-weight:600; color:var(--text-muted); cursor:pointer; }
+.asda-link:hover { color:var(--accent); }
+.asda-item.is-done .asda-name { text-decoration:line-through; color:var(--text-light); }
+.asda-item.is-done { background:var(--surface-alt); }
+.asda-editor { border-top:1px dashed var(--border); padding:12px; display:flex; flex-direction:column; gap:10px; }
+.asda-editor label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-muted); display:block; margin-bottom:4px; }
+.asda-editor .hint { font-size:11px; color:var(--text-light); margin-top:3px; line-height:1.4; }
+.asda-editor .pack-row { display:flex; gap:8px; }
+.asda-editor .pack-row input { flex:1; min-width:0; }
+.asda-editor .pack-row select { width:96px; }
+.asda-editor .ed-btns { display:flex; gap:8px; flex-wrap:wrap; }
+.asda-editor .ed-err { color:#C0392B; font-size:12px; display:none; }
+.asda-done-wrap { margin-top:18px; border-top:1px solid var(--border); padding-top:10px; }
+.asda-empty { padding:30px 0; text-align:center; color:var(--text-muted); font-size:13px; }
+.asda-confirm {
+  position:fixed; left:50%; bottom:16px; transform:translateX(-50%); width:calc(100% - 32px); max-width:560px;
+  background:var(--text); color:white; border-radius:var(--radius); padding:12px 14px; z-index:250;
+  display:none; align-items:center; gap:12px; justify-content:space-between; box-shadow:var(--shadow-md); font-size:14px;
+}
+.asda-confirm.show { display:flex; }
+.asda-confirm-btns { display:flex; gap:6px; flex-shrink:0; }
+.asda-confirm .btn-primary { padding:8px 14px; background:var(--green); }
+.asda-confirm .btn-outline { padding:8px 12px; background:transparent; color:white; border-color:rgba(255,255,255,0.4); }
+
 /* ── My Recipes ── */
 .recipes-toolbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px; }
 .filter-pills { display:flex; gap:6px; flex-wrap:wrap; }
@@ -301,6 +364,8 @@ button { font-family:'DM Sans',sans-serif; }
 .ing-form-row input:first-child { max-width:70px; }
 .ing-form-row input:nth-child(2) { max-width:80px; }
 .remove-ing { background:none; border:none; color:var(--text-light); cursor:pointer; font-size:18px; padding:4px; }
+.ing-form-row select.auto-filled { animation:autoFill 1.2s ease; }
+@keyframes autoFill { 0% { background:var(--accent-light); border-color:var(--accent); } 100% { background:var(--surface); } }
 .remove-ing:hover { color:red; }
 .add-ing-btn { background:none; border:1px dashed var(--border); border-radius:var(--radius-sm); padding:8px; width:100%; cursor:pointer; color:var(--text-muted); font-size:13px; transition:all 0.2s; }
 .add-ing-btn:hover { border-color:var(--accent); color:var(--accent); }
@@ -343,6 +408,9 @@ button { font-family:'DM Sans',sans-serif; }
 .login-box .form-group { text-align:left; }
 .login-error { color:#C0392B; font-size:13px; margin-top:10px; display:none; }
 .login-box .btn-primary { width:100%; justify-content:center; margin-top:14px; padding:12px; }
+.link-btn { background:none; border:none; color:var(--text-muted); font-size:13px; margin-top:14px; cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.link-btn:hover { color:var(--accent); }
+.login-msg { font-size:13px; margin-top:10px; display:none; line-height:1.4; }
 .app-wrap { display:none; }
 .app-wrap.visible { display:block; }
 
@@ -465,18 +533,46 @@ button { font-family:'DM Sans',sans-serif; }
       <div class="logo-icon">🍽</div>
       <h1>Meal <span>Planner</span></h1>
     </div>
-    <h2>Welcome back</h2>
-    <p>Sign in to access your meal plans</p>
-    <div class="form-group">
-      <label class="form-label">Email</label>
-      <input class="form-input" id="loginEmail" type="email" placeholder="you@email.com">
+    <div id="loginPanelSignin">
+      <h2>Welcome back</h2>
+      <p>Sign in to access your meal plans</p>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" id="loginEmail" type="email" placeholder="you@email.com" autocomplete="username">
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label class="form-label">Password</label>
+        <input class="form-input" id="loginPass" type="password" placeholder="••••••••" autocomplete="current-password" onkeypress="if(event.key==='Enter')doLogin()">
+      </div>
+      <div class="login-error" id="loginError"></div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <button class="link-btn" onclick="showLoginPanel('forgot')">Forgot password?</button>
     </div>
-    <div class="form-group" style="margin-top:10px;">
-      <label class="form-label">Password</label>
-      <input class="form-input" id="loginPass" type="password" placeholder="••••••••" onkeypress="if(event.key==='Enter')doLogin()">
+    <div id="loginPanelForgot" style="display:none;">
+      <h2>Reset password</h2>
+      <p>We'll email you a link to choose a new password</p>
+      <div class="form-group">
+        <label class="form-label">Email</label>
+        <input class="form-input" id="forgotEmail" type="email" placeholder="you@email.com" onkeypress="if(event.key==='Enter')sendResetEmail()">
+      </div>
+      <div class="login-msg" id="forgotMsg"></div>
+      <button class="btn-primary" onclick="sendResetEmail()">Send reset link</button>
+      <button class="link-btn" onclick="showLoginPanel('signin')">← Back to sign in</button>
     </div>
-    <div class="login-error" id="loginError"></div>
-    <button class="btn-primary" onclick="doLogin()">Sign In</button>
+    <div id="loginPanelReset" style="display:none;">
+      <h2>Choose a new password</h2>
+      <p>Enter it twice to make sure it's right</p>
+      <div class="form-group">
+        <label class="form-label">New password</label>
+        <input class="form-input" id="resetPass" type="password" autocomplete="new-password">
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label class="form-label">Repeat new password</label>
+        <input class="form-input" id="resetPass2" type="password" autocomplete="new-password" onkeypress="if(event.key==='Enter')saveNewPassword()">
+      </div>
+      <div class="login-error" id="resetError"></div>
+      <button class="btn-primary" onclick="saveNewPassword()">Save password</button>
+    </div>
   </div>
 </div>
 
@@ -552,6 +648,11 @@ button { font-family:'DM Sans',sans-serif; }
       <button class="filter-pill" id="shopScopeNext" onclick="setShopScope('next')">Next Week</button>
       <button class="filter-pill" id="shopScopeBoth" onclick="setShopScope('both')">Both Weeks</button>
     </div>
+    <button class="asda-launch" onclick="openAsdaShop()">
+      <span class="asda-launch-icon">🛒</span>
+      <span class="asda-launch-text"><strong>Shop at Asda</strong><span id="asdaLaunchSub">Tap through your list and add each item to your Asda basket</span></span>
+      <span class="asda-launch-arrow">›</span>
+    </button>
     <div id="merge-bar" style="display:none; background:var(--accent-light); border:1px solid var(--accent); border-radius:var(--radius); padding:12px 14px; margin-bottom:12px;">
       <div style="font-size:12px; font-weight:600; color:var(--accent); margin-bottom:8px;">MERGE MODE — tap two items to combine</div>
       <div id="merge-selection" style="font-size:13px; color:var(--text-muted);"></div>
@@ -699,6 +800,29 @@ button { font-family:'DM Sans',sans-serif; }
   </div>
 </div>
 
+<!-- SHOP AT ASDA -->
+<div class="modal-overlay" id="asdaModal">
+  <div class="modal asda-modal">
+    <div class="asda-head">
+      <div class="asda-head-row">
+        <h2>Shop at Asda</h2>
+        <button class="btn-outline" onclick="closeAsdaShop()">Done</button>
+      </div>
+      <div class="asda-progress-text" id="asdaProgressText"></div>
+      <div class="asda-progress"><div class="asda-progress-bar" id="asdaProgressBar"></div></div>
+    </div>
+    <div class="asda-tip" id="asdaTip">Tap an item to open it at Asda, add it to your basket, then come back here. Items you haven't saved a product for open an Asda search — use <strong>Save as my usual</strong> once you've found the right one.</div>
+    <div id="asdaList"></div>
+    <div class="asda-confirm" id="asdaConfirm">
+      <span id="asdaConfirmText"></span>
+      <div class="asda-confirm-btns">
+        <button class="btn-primary" onclick="confirmAsdaAdded(true)">✓ Added</button>
+        <button class="btn-outline" onclick="confirmAsdaAdded(false)">Not yet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 </div><!-- end app-wrap -->
 
 <div class="toast" id="toast"></div>
@@ -743,12 +867,8 @@ async function doLogin() {
     const data = await r.json();
     if (!r.ok) throw new Error(data.error_description || data.msg || 'Login failed');
 
-    ACCESS_TOKEN = data.access_token;
-    REFRESH_TOKEN = data.refresh_token;
-    localStorage.setItem('mp_access_token', ACCESS_TOKEN);
-    localStorage.setItem('mp_refresh_token', REFRESH_TOKEN);
-    localStorage.setItem('mp_token_expiry', Date.now() + (data.expires_in * 1000));
-
+    setTokens(data);
+    document.getElementById('loginPass').value = '';
     showApp();
   } catch (e) {
     errEl.textContent = e.message;
@@ -764,19 +884,16 @@ async function refreshSession() {
       headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: REFRESH_TOKEN })
     });
-    const data = await r.json();
-    if (!r.ok) return false;
+    const data = await r.json().catch(() => ({}));
+    // 4xx = Supabase refused the saved login (expired or revoked); 5xx = server trouble, treat like offline
+    if (!r.ok) return r.status >= 400 && r.status < 500 ? false : null;
 
-    ACCESS_TOKEN = data.access_token;
-    REFRESH_TOKEN = data.refresh_token;
-    localStorage.setItem('mp_access_token', ACCESS_TOKEN);
-    localStorage.setItem('mp_refresh_token', REFRESH_TOKEN);
-    localStorage.setItem('mp_token_expiry', Date.now() + (data.expires_in * 1000));
+    setTokens(data);
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return null; } // network error — no connection, not a bad login
 }
 
-function doLogout() {
+function doLogout(message) {
   ACCESS_TOKEN = null;
   REFRESH_TOKEN = null;
   localStorage.removeItem('mp_access_token');
@@ -784,6 +901,119 @@ function doLogout() {
   localStorage.removeItem('mp_token_expiry');
   document.getElementById('appWrap').classList.remove('visible');
   document.getElementById('loginScreen').style.display = 'flex';
+  showLoginPanel('signin');
+  const errEl = document.getElementById('loginError');
+  if (typeof message === 'string' && message) {
+    errEl.textContent = message;
+    errEl.style.display = 'block';
+  } else {
+    errEl.style.display = 'none';
+  }
+}
+
+// Called when Supabase rejects the saved login and it can't be renewed.
+// Sends the user back to the sign-in screen instead of pretending to be offline.
+let authExpired = false;
+function handleAuthExpired() {
+  if (authExpired) return;
+  authExpired = true;
+  doLogout('Your login has expired — please sign in again.');
+}
+
+function setTokens(data) {
+  ACCESS_TOKEN = data.access_token;
+  REFRESH_TOKEN = data.refresh_token;
+  localStorage.setItem('mp_access_token', ACCESS_TOKEN);
+  localStorage.setItem('mp_refresh_token', REFRESH_TOKEN);
+  localStorage.setItem('mp_token_expiry', Date.now() + ((parseInt(data.expires_in) || 3600) * 1000));
+}
+
+// ── Forgot / reset password ──
+function showLoginPanel(which) {
+  document.getElementById('loginPanelSignin').style.display = which === 'signin' ? 'block' : 'none';
+  document.getElementById('loginPanelForgot').style.display = which === 'forgot' ? 'block' : 'none';
+  document.getElementById('loginPanelReset').style.display = which === 'reset' ? 'block' : 'none';
+  ['loginError', 'forgotMsg', 'resetError'].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = 'none'; });
+  if (which === 'forgot') {
+    document.getElementById('forgotEmail').value = document.getElementById('loginEmail').value.trim();
+  }
+}
+
+function appUrl() {
+  return location.origin + location.pathname;
+}
+
+async function sendResetEmail() {
+  const email = document.getElementById('forgotEmail').value.trim();
+  const msg = document.getElementById('forgotMsg');
+  msg.style.display = 'block';
+  if (!email) { msg.style.color = '#C0392B'; msg.textContent = 'Enter your email address first'; return; }
+  msg.style.color = 'var(--text-muted)';
+  msg.textContent = 'Sending…';
+  try {
+    const r = await fetch(AUTH_URL + '/recover?redirect_to=' + encodeURIComponent(appUrl()), {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      throw new Error(d.msg || d.error_description || 'Could not send the email — try again in a minute');
+    }
+    msg.style.color = 'var(--green)';
+    msg.textContent = 'Check your email for a reset link. Open it on this device.';
+  } catch (e) {
+    msg.style.color = '#C0392B';
+    msg.textContent = e.message;
+  }
+}
+
+// When the reset link from the email is opened, Supabase sends us back here with the login in the address (#access_token=…&type=recovery)
+function checkRecoveryLink() {
+  if (!location.hash || location.hash.length < 2) return false;
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.get('error') || p.get('error_code')) {
+    history.replaceState(null, '', appUrl());
+    showLoginPanel('signin');
+    const errEl = document.getElementById('loginError');
+    errEl.textContent = p.get('error_code') === 'otp_expired'
+      ? 'That reset link has expired — tap "Forgot password?" to get a new one.'
+      : 'That link didn\'t work — tap "Forgot password?" to try again.';
+    errEl.style.display = 'block';
+    return true;
+  }
+  if (p.get('type') === 'recovery' && p.get('access_token')) {
+    setTokens({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_in: p.get('expires_in') });
+    history.replaceState(null, '', appUrl());
+    showLoginPanel('reset');
+    return true;
+  }
+  return false;
+}
+
+async function saveNewPassword() {
+  const pass = document.getElementById('resetPass').value;
+  const pass2 = document.getElementById('resetPass2').value;
+  const errEl = document.getElementById('resetError');
+  errEl.style.display = 'none';
+  if (pass.length < 6) { errEl.textContent = 'Use at least 6 characters'; errEl.style.display = 'block'; return; }
+  if (pass !== pass2) { errEl.textContent = 'The two passwords don\'t match'; errEl.style.display = 'block'; return; }
+  try {
+    const r = await fetch(AUTH_URL + '/user', {
+      method: 'PUT',
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + ACCESS_TOKEN, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pass })
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.msg || d.error_description || 'Could not save the new password');
+    document.getElementById('resetPass').value = '';
+    document.getElementById('resetPass2').value = '';
+    showApp();
+    showToast('Password changed ✓');
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  }
 }
 
 async function checkSession() {
@@ -795,12 +1025,15 @@ async function checkSession() {
 
   // If token expires in less than 5 minutes, refresh it
   if (Date.now() > expiry - 300000) {
-    return await refreshSession();
+    const ok = await refreshSession();
+    if (ok === false) { doLogout('Your login has expired — please sign in again.'); return false; }
+    return true; // refreshed, or no connection right now (the app will open in offline mode)
   }
   return true;
 }
 
 function showApp() {
+  authExpired = false;
   document.getElementById('loginScreen').style.display = 'none';
   document.getElementById('appWrap').classList.add('visible');
   init();
@@ -831,6 +1064,7 @@ let pickingDay = null;
 let customSynonyms = {};
 let useThemes = false;
 let dayThemes = { sunday: 'slow_cooker', mon: 'any', tue: 'any', wed: 'any', thu: 'any', fri: 'any' };
+let asdaProducts = {}; // mergeKey → { url, label, packQty, packUnit, perPack }
 let viewingWeek = 'this'; // 'this' or 'next'
 let shopScope = 'this'; // 'this', 'next', or 'both'
 
@@ -962,34 +1196,41 @@ let knownItems = [...DEFAULT_KNOWN_ITEMS];
 // ═══════════════════════════════════════
 // SUPABASE HELPERS
 // ═══════════════════════════════════════
-async function sbGet(table, query = '') {
+// On a 401, try renewing the login once. If Supabase refuses the renewal, go back to the sign-in screen.
+async function sbAuthRetry(retried) {
+  if (retried) { handleAuthExpired(); return false; }
+  const ok = await refreshSession();
+  if (ok === false) { handleAuthExpired(); return false; }
+  return ok === true;
+}
+async function sbGet(table, query = '', retried = false) {
   try {
     const r = await fetch(`${API}/${table}?${query}`, { headers: getHeaders() });
-    if (r.status === 401) { if (await refreshSession()) return sbGet(table, query); return null; }
+    if (r.status === 401) { if (await sbAuthRetry(retried)) return sbGet(table, query, true); return null; }
     if (!r.ok) throw new Error(r.statusText);
     return await r.json();
   } catch (e) { console.error('sbGet', table, e); return null; }
 }
-async function sbPost(table, data) {
+async function sbPost(table, data, retried = false) {
   try {
     const r = await fetch(`${API}/${table}`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(data) });
-    if (r.status === 401) { if (await refreshSession()) return sbPost(table, data); return null; }
+    if (r.status === 401) { if (await sbAuthRetry(retried)) return sbPost(table, data, true); return null; }
     if (!r.ok) throw new Error(await r.text());
     return await r.json();
   } catch (e) { console.error('sbPost', table, e); return null; }
 }
-async function sbPut(table, id, data) {
+async function sbPut(table, id, data, retried = false) {
   try {
     const r = await fetch(`${API}/${table}?id=eq.${id}`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify(data) });
-    if (r.status === 401) { if (await refreshSession()) return sbPut(table, id, data); return null; }
+    if (r.status === 401) { if (await sbAuthRetry(retried)) return sbPut(table, id, data, true); return null; }
     if (!r.ok) throw new Error(await r.text());
     return await r.json();
   } catch (e) { console.error('sbPut', table, e); return null; }
 }
-async function sbDelete(table, id) {
+async function sbDelete(table, id, retried = false) {
   try {
     const r = await fetch(`${API}/${table}?id=eq.${id}`, { method: 'DELETE', headers: getHeaders() });
-    if (r.status === 401) { if (await refreshSession()) return sbDelete(table, id); return false; }
+    if (r.status === 401) { if (await sbAuthRetry(retried)) return sbDelete(table, id, true); return false; }
     return true;
   } catch (e) { console.error('sbDelete', table, e); return false; }
 }
@@ -1000,6 +1241,7 @@ async function sbDelete(table, id) {
 async function init() {
   // Try Supabase first
   const testData = await sbGet('recipes', 'select=id&limit=1');
+  if (authExpired) return; // login was refused — sign-in screen is already showing
   if (testData !== null) {
     dbAvailable = true;
     await loadFromDB();
@@ -1036,6 +1278,9 @@ async function loadFromDB() {
     nextWeekLeftovers = s.nextWeekLeftovers || nextWeekLeftovers;
     nextWeekToddlerSlots = s.nextWeekToddlerSlots || nextWeekToddlerSlots;
   }
+  // Saved Asda products live in their own app_state row so they never clash with the weekly plan
+  const dbAsda = await sbGet('app_state', 'select=*&key=eq.asda&limit=1');
+  if (dbAsda && dbAsda.length > 0) asdaProducts = (dbAsda[0].data && dbAsda[0].data.products) || {};
   // Also save to localStorage as backup
   saveToLocal();
 }
@@ -1061,13 +1306,14 @@ function loadFromLocal() {
       nextWeekLocks = d.nextWeekLocks || nextWeekLocks;
       nextWeekLeftovers = d.nextWeekLeftovers || nextWeekLeftovers;
       nextWeekToddlerSlots = d.nextWeekToddlerSlots || nextWeekToddlerSlots;
+      asdaProducts = d.asdaProducts || {};
     }
   } catch (e) { console.error('loadLocal', e); }
 }
 
 function saveToLocal() {
   localStorage.setItem('mealPlannerData', JSON.stringify({
-    recipes, weekPlan, locks, leftovers, toddlerSlots, toddlerInShopList, staples, shopChecked, manualItems, knownItems, customSynonyms, useThemes, dayThemes, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots
+    recipes, weekPlan, locks, leftovers, toddlerSlots, toddlerInShopList, staples, shopChecked, manualItems, knownItems, customSynonyms, useThemes, dayThemes, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, asdaProducts
   }));
 }
 
@@ -1285,6 +1531,91 @@ function renderToddler() {
 // ═══════════════════════════════════════
 // RENDER: SHOPPING LIST
 // ═══════════════════════════════════════
+// Round to 2 decimal places and drop trailing zeros (0.1 + 0.2 → 0.3)
+function fmtNum(n) { return String(Math.round(n * 100) / 100); }
+
+// Turn a { unit: total } map into display qty/unit. Different units are listed side by side, never added together.
+function partsToQty(parts, extras) {
+  const units = Object.keys(parts);
+  if (units.length === 1 && !extras.length) {
+    return { qty: fmtNum(parts[units[0]]), unit: units[0] };
+  }
+  // Counts (no unit) first, then the rest
+  units.sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0));
+  const bits = units.map(u => fmtNum(parts[u]) + (u ? ' ' + u : '')).concat(extras);
+  return { qty: bits.join(' + '), unit: '' };
+}
+
+// Build the combined shopping list (recipes for the chosen week(s) + manually added items),
+// minus cupboard staples. Shared by the Shopping List tab and the Shop at Asda view.
+function collectShopItems() {
+  const allIngs = [];
+  const days = ['sunday', 'mon', 'tue', 'wed', 'thu', 'fri'];
+
+  function collectFromWeek(plan, lefts, tSlots, suffix) {
+    days.forEach(day => {
+      if (lefts[day]) return;
+      const recipe = recipes.find(r => r.id === plan[day]);
+      if (recipe && recipe.ingredients) {
+        recipe.ingredients.forEach(ing => allIngs.push({ ...ing, source: recipe.name + suffix }));
+      }
+    });
+    if (toddlerInShopList) {
+      tSlots.forEach(id => {
+        const recipe = recipes.find(r => r.id === id);
+        if (recipe && recipe.ingredients) {
+          recipe.ingredients.forEach(ing => allIngs.push({ ...ing, source: recipe.name + ' (T)' + suffix }));
+        }
+      });
+    }
+  }
+  if (shopScope === 'this' || shopScope === 'both') collectFromWeek(weekPlan, leftovers, toddlerSlots, '');
+  if (shopScope === 'next' || shopScope === 'both') collectFromWeek(nextWeekPlan, nextWeekLeftovers, nextWeekToddlerSlots, shopScope === 'both' ? ' (next)' : '');
+
+  const staplesLower = staples.map(s => s.toLowerCase());
+  const filtered = allIngs.filter(ing => !staplesLower.some(s => ing.name.toLowerCase().includes(s)));
+
+  // Combine duplicates, keeping a separate running total per unit
+  const combined = {};
+  filtered.forEach(ing => {
+    const key = mergeKey(ing.name);
+    const unit = (ing.unit || '').trim().toLowerCase();
+    const qtyStr = String(ing.qty ?? '').trim();
+    const num = parseFloat(qtyStr);
+    const isNum = /^\d+(\.\d+)?$/.test(qtyStr);
+    if (!combined[key]) combined[key] = { name: shopName(ing.name), parts: {}, extras: [], sources: new Set(), aisle: ing.aisle || 'Other', key };
+    const c = combined[key];
+    c.sources.add(ing.source);
+    if (isNum) c.parts[unit] = (c.parts[unit] || 0) + num;
+    else if (qtyStr) c.extras.push(qtyStr + (unit ? ' ' + unit : ''));
+    else c.parts[unit] = (c.parts[unit] || 0) + 1;
+  });
+
+  const items = Object.values(combined).map(c => {
+    const { qty, unit } = partsToQty(c.parts, c.extras);
+    return { name: c.name, qty, unit, parts: c.parts, extras: c.extras, sources: c.sources, aisle: c.aisle, key: c.key, manual: false };
+  });
+
+  manualItems.forEach(m => {
+    const unit = (m.unit || '').trim();
+    const qtyStr = String(m.qty || '1').trim();
+    const parts = /^\d+(\.\d+)?$/.test(qtyStr) ? { [unit.toLowerCase()]: parseFloat(qtyStr) } : {};
+    items.push({ name: m.name, qty: qtyStr, unit, parts, extras: Object.keys(parts).length ? [] : [qtyStr], sources: new Set(), aisle: m.aisle || 'Other', key: mergeKey(m.name), manual: true });
+  });
+
+  items.forEach(it => {
+    const k = it.name.toLowerCase().trim();
+    it.checkKey = k;
+    it.checked = !!(shopChecked[k] || shopChecked[mergeKey(it.name)]);
+  });
+  return items;
+}
+
+const SHOP_AISLES = [
+  ['Meat & Fish', '🥩'], ['Fruit & Veg', '🥕'], ['Dairy', '🧀'], ['Fridge', '🧊'], ['Cupboard Staples', '🥫'],
+  ['Frozen', '❄️'], ['Herbs & Spices', '🌿'], ['Bakery', '🍞'], ['Household', '🧹'], ['Other', '🛒']
+];
+
 function renderShopList() {
   const aisles = {
     'Meat & Fish': { icon: '🥩', items: [] },
@@ -1299,90 +1630,13 @@ function renderShopList() {
     'Other': { icon: '🛒', items: [] }
   };
 
-  // Collect all ingredients from planned meals based on scope
-  const allIngs = [];
-  const days = ['sunday', 'mon', 'tue', 'wed', 'thu', 'fri'];
-
-  function collectFromWeek(plan, lefts, tSlots, suffix) {
-    days.forEach(day => {
-      if (lefts[day]) return;
-      const recipe = recipes.find(r => r.id === plan[day]);
-      if (recipe && recipe.ingredients) {
-        recipe.ingredients.forEach(ing => {
-          allIngs.push({ ...ing, source: recipe.name + suffix });
-        });
-      }
-    });
-    if (toddlerInShopList) {
-      tSlots.forEach(id => {
-        const recipe = recipes.find(r => r.id === id);
-        if (recipe && recipe.ingredients) {
-          recipe.ingredients.forEach(ing => {
-            allIngs.push({ ...ing, source: recipe.name + ' (T)' + suffix });
-          });
-        }
-      });
-    }
-  }
-
-  if (shopScope === 'this' || shopScope === 'both') {
-    collectFromWeek(weekPlan, leftovers, toddlerSlots, '');
-  }
-  if (shopScope === 'next' || shopScope === 'both') {
-    collectFromWeek(nextWeekPlan, nextWeekLeftovers, nextWeekToddlerSlots, shopScope === 'both' ? ' (next)' : '');
-  }
-
-  // Filter out staples
-  const staplesLower = staples.map(s => s.toLowerCase());
-  const filtered = allIngs.filter(ing => !staplesLower.some(s => ing.name.toLowerCase().includes(s)));
-
-  // Combine duplicates
-  const combined = {};
-  filtered.forEach(ing => {
-    const cleanName = shopName(ing.name);
-    const key = mergeKey(ing.name);
-    const ingUnit = (ing.unit || '').trim();
-    const ingQty = String(ing.qty).trim();
-    if (combined[key]) {
-      combined[key].sources.add(ing.source);
-      const existUnit = combined[key].unit;
-      const existQtyNum = parseFloat(combined[key].qty);
-      const newQtyNum = parseFloat(ingQty);
-      const bothNumeric = !isNaN(existQtyNum) && !isNaN(newQtyNum);
-
-      if (bothNumeric && existUnit === ingUnit) {
-        // Same unit — add quantities
-        combined[key].qty = String(existQtyNum + newQtyNum);
-      } else if (bothNumeric && !existUnit && !ingUnit) {
-        // Both no unit — add quantities
-        combined[key].qty = String(existQtyNum + newQtyNum);
-      } else if (bothNumeric && (!existUnit || !ingUnit)) {
-        // One has no unit, one does — add quantities, keep the unit
-        combined[key].qty = String(existQtyNum + newQtyNum);
-        if (ingUnit && !existUnit) combined[key].unit = ingUnit;
-      } else if (bothNumeric && existUnit !== ingUnit) {
-        // Different units — show both
-        combined[key].qty = `${combined[key].qty} ${existUnit} + ${ingQty} ${ingUnit}`.trim();
-        combined[key].unit = '';
-      }
-    } else {
-      combined[key] = { name: cleanName, qty: ingQty, unit: ingUnit, sources: new Set([ing.source]), aisle: ing.aisle || 'Other' };
-    }
-  });
-
-  // Sort into aisles
-  Object.values(combined).forEach(item => {
+  const shopItems = collectShopItems();
+  shopItems.forEach(item => {
     const aisleName = aisles[item.aisle] ? item.aisle : 'Other';
-    aisles[aisleName].items.push({ ...item, manual: false });
+    aisles[aisleName].items.push(item);
   });
 
-  // Add manual items
-  manualItems.forEach(item => {
-    const aisleName = aisles[item.aisle] ? item.aisle : 'Other';
-    aisles[aisleName].items.push({ name: item.name, qty: item.qty || '1', unit: item.unit || '', sources: new Set(), aisle: item.aisle, manual: true });
-  });
-
-  let totalItems = Object.values(combined).length + manualItems.length;
+  let totalItems = shopItems.length;
   const manualCount = manualItems.length;
 
   // Split all items into unchecked and checked
@@ -1995,6 +2249,8 @@ function openRecipeModal(recipe = null) {
     t.classList.toggle('selected', recipe && recipe.meal_type === t.dataset.tag);
   });
 
+  rebuildIngredientIndex();
+
   // Ingredients — sort by aisle when editing
   const ingContainer = document.getElementById('rIngredients');
   ingContainer.innerHTML = '';
@@ -2026,14 +2282,90 @@ function editRecipe(id) {
   if (r) openRecipeModal(r);
 }
 
-function addIngredientRow(qty = '', unit = '', name = '', aisle = 'Other') {
+// ═══════════════════════════════════════
+// INGREDIENT AUTO-FILL (aisle + usual unit)
+// ═══════════════════════════════════════
+// Learned from your own recipes first, then shopping-list items, then keyword rules for anything new.
+const AISLE_RULES = [
+  ['Frozen', /\bfrozen\b|fish fingers|oven chips|ice cream|petit pois|hash browns|yorkshire pudding/],
+  ['Fruit & Veg', /green beans|runner beans|broad beans|tenderstem|spring onion|cherry tomato|corn on the cob|baby potato|new potato|sweet potato/],
+  ['Herbs & Spices', /paprika|cumin|oregano|thyme|rosemary|basil|parsley|coriander|chilli flakes|chilli powder|cayenne|cinnamon|turmeric|garam masala|curry powder|seasoning|spice|bay lea|mixed herbs|italian herbs|nutmeg|garlic paste|ginger paste|garlic granules|garlic powder|onion powder|onion granules|black pepper|white pepper|peppercorn|sea salt|\bsalt\b|herbes|za.atar|sumac|five spice|cajun|jerk/],
+  ['Cupboard Staples', /\b(stock|stock cubes?|bouillon|gravy|sauce|ketchup|mayo|mayonnaise|vinegar|oil|tins?|tinned|canned|passata|chopped tomatoes|tomato puree|tomato purée|tomato paste|pur[eé]e|pasta|spaghetti|penne|rigatoni|fusilli|linguine|tagliatelle|bucatini|macaroni|lasagne sheets|orzo|noodles|rice|couscous|cous cous|lentils|beans|chickpeas|flour|sugar|honey|syrup|paste|jar|pesto|crisps|cereal|oats|coconut milk|tortilla chips|nachos|wraps?|tortillas?|taco shells|breadcrumbs|panko|croutons|stuffing|cornflour)\b/],
+  ['Meat & Fish', /chicken|beef|pork|lamb|mince|sausage|bacon|chorizo|\bham\b|turkey|steak|salmon|\bcod\b|haddock|prawn|\bfish\b|meatball|gammon|duck|goujon|pancetta|salami|pepperoni|quorn|nduja|’nduja/],
+  ['Dairy', /\bmilk\b|cheese|cheddar|mozzarella|parmesan|halloumi|feta|cream|cr[eè]me fra[iî]che|yoghurt|yogurt|butter|\beggs?\b|ricotta|mascarpone|paneer|burrata|stracciatella/],
+  ['Fridge', /hummus|houmous|coleslaw|fresh pasta|gnocchi|\bdips?\b|tzatziki|guacamole|salsa/],
+  ['Bakery', /bread|baguette|naan|pitta|pita|flatbread|bagel|crumpet|\brolls?\b|brioche|ciabatta|garlic bread|muffin/],
+  ['Fruit & Veg', /onion|garlic|pepper|carrot|potato|spud|tomato|courgette|aubergine|mushroom|broccoli|cauliflower|spinach|lettuce|salad|rocket|cucumber|lemon|lime|apple|banana|avocado|celery|leek|cabbage|kale|sweetcorn|parsnip|squash|\bpeas?\b|ginger|chilli|fennel|shallot|beetroot|grapes|berries|orange|mango|pak choi|beansprouts|edamame|asparagus|veg\b|vegetables/],
+];
+let ingIndex = {};
+
+function rebuildIngredientIndex() {
+  ingIndex = {};
+  recipes.forEach(r => (r.ingredients || []).forEach(ing => {
+    if (!ing || !ing.name) return;
+    const k = mergeKey(ing.name);
+    const e = ingIndex[k] || (ingIndex[k] = { aisles: {}, units: {}, names: {} });
+    if (ing.aisle && ing.aisle !== 'Other') e.aisles[ing.aisle] = (e.aisles[ing.aisle] || 0) + 1;
+    const u = (ing.unit || '').trim().toLowerCase();
+    e.units[u] = (e.units[u] || 0) + 1;
+    const nm = shopName(ing.name);
+    e.names[nm] = (e.names[nm] || 0) + 1;
+  }));
+  knownItems.forEach(item => {
+    const k = mergeKey(item.name);
+    const e = ingIndex[k] || (ingIndex[k] = { aisles: {}, units: {}, names: {} });
+    if (item.aisle && item.aisle !== 'Other' && !Object.keys(e.aisles).length) e.aisles[item.aisle] = 1;
+    if (!Object.keys(e.names).length) e.names[item.name] = 1;
+  });
+  // Name suggestions for the ingredient box
+  let dl = document.getElementById('ingNameList');
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'ingNameList'; document.body.appendChild(dl); }
+  const names = Object.values(ingIndex).map(e => Object.entries(e.names).sort((a, b) => b[1] - a[1])[0]?.[0]).filter(Boolean);
+  dl.innerHTML = [...new Set(names)].sort((a, b) => a.localeCompare(b)).map(n => `<option value="${esc(n)}">`).join('');
+}
+
+function topKey(counts) {
+  const e = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  return e.length ? e[0][0] : undefined;
+}
+
+// Returns { aisle, unit, known } for an ingredient name. unit is only given when we've seen the ingredient before.
+function guessIngredient(name) {
+  const n = (name || '').trim();
+  if (n.length < 3) return { aisle: null };
+  const e = ingIndex[mergeKey(n)];
+  if (e && Object.keys(e.aisles).length) return { aisle: topKey(e.aisles), unit: topKey(e.units), known: true };
+  const lower = n.toLowerCase();
+  for (const [aisle, re] of AISLE_RULES) if (re.test(lower)) return { aisle, unit: e ? topKey(e.units) : undefined, known: false };
+  return { aisle: null, unit: e ? topKey(e.units) : undefined };
+}
+
+function applyIngredientGuess(row) {
+  const [, unitEl, nameEl] = row.querySelectorAll('input');
+  const sel = row.querySelector('select');
+  const g = guessIngredient(nameEl.value);
+  if (sel.dataset.auto === '1') {
+    const newAisle = g.aisle || 'Other';
+    if (sel.value !== newAisle) {
+      sel.value = newAisle;
+      sel.classList.remove('auto-filled'); void sel.offsetWidth; sel.classList.add('auto-filled');
+    }
+  }
+  if (unitEl.dataset.auto === '1' && g.unit !== undefined && g.known) unitEl.value = g.unit;
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function addIngredientRow(qty = '', unit = '', name = '', aisle = 'Other', autoAisle = false) {
   const container = document.getElementById('rIngredients');
   const row = document.createElement('div');
   row.className = 'ing-form-row';
   row.innerHTML = `
-    <input placeholder="Qty" value="${qty}">
-    <input placeholder="Unit" value="${unit}" list="unitList">
-    <input placeholder="Ingredient name" value="${name}">
+    <input placeholder="Qty" value="${esc(qty)}">
+    <input placeholder="Unit" value="${esc(unit)}" list="unitList">
+    <input placeholder="Ingredient name" value="${esc(name)}" list="ingNameList" autocomplete="off">
     <select style="max-width:90px;padding:8px 4px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:11px;font-family:'DM Sans',sans-serif;">
       <option value="Other" ${aisle === 'Other' ? 'selected' : ''}>Other</option>
       <option value="Meat & Fish" ${aisle === 'Meat & Fish' ? 'selected' : ''}>🥩 Meat</option>
@@ -2048,6 +2380,15 @@ function addIngredientRow(qty = '', unit = '', name = '', aisle = 'Other') {
     </select>
     <button class="remove-ing" onclick="this.parentElement.remove()">×</button>`;
   container.appendChild(row);
+  const [, unitEl, nameEl] = row.querySelectorAll('input');
+  const sel = row.querySelector('select');
+  // Auto-fill only while the aisle hasn't been chosen by hand
+  sel.dataset.auto = (autoAisle || !aisle || aisle === 'Other') ? '1' : '0';
+  unitEl.dataset.auto = unit ? '0' : '1';
+  nameEl.addEventListener('input', () => applyIngredientGuess(row));
+  nameEl.addEventListener('change', () => applyIngredientGuess(row));
+  sel.addEventListener('change', () => { sel.dataset.auto = '0'; });
+  unitEl.addEventListener('input', () => { unitEl.dataset.auto = '0'; });
 }
 
 function toggleTagOption(el) { el.classList.toggle('selected'); }
@@ -2164,7 +2505,10 @@ async function scrapeRecipe() {
     ingContainer.innerHTML = '';
     if (data.ingredients && data.ingredients.length > 0) {
       data.ingredients.forEach(ing => {
-        addIngredientRow(ing.qty || '1', ing.unit || '', ing.name || '', ing.aisle || 'Cupboard Staples');
+        // Prefer the aisle you've used before for this ingredient, then the importer's guess, then keyword rules
+        const g = guessIngredient(ing.name || '');
+        const aisle = (g.known && g.aisle) || (ing.aisle && ing.aisle !== 'Other' ? ing.aisle : null) || g.aisle || 'Other';
+        addIngredientRow(ing.qty || '1', ing.unit || '', ing.name || '', aisle, true);
       });
     }
 
@@ -2718,6 +3062,298 @@ document.getElementById('staplesModal').addEventListener('click', (e) => {
 });
 
 // ═══════════════════════════════════════
+// SHOP AT ASDA
+// ═══════════════════════════════════════
+// You tap through the list and add items yourself — the app only builds links. Nothing is automated on Asda's site.
+let asdaItems = [];          // current list shown in the Asda view
+let asdaPending = null;      // checkKey of the item last opened at Asda, waiting for "Added?"
+let asdaEditing = null;      // checkKey of the item whose "Save as my usual" box is open
+let asdaShowDone = false;
+
+const WEIGHT_VOL = { g: ['w', 1], kg: ['w', 1000], ml: ['v', 1], l: ['v', 1000], litre: ['v', 1000], litres: ['v', 1000], ltr: ['v', 1000], cl: ['v', 10] };
+const COUNT_UNITS = new Set(['', 'each', 'x', 'tin', 'tins', 'can', 'cans', 'jar', 'jars', 'pack', 'packs', 'pot', 'pots', 'bag', 'bags', 'box', 'boxes', 'bunch', 'rasher', 'rashers', 'slice', 'slices', 'clove', 'cloves', 'head', 'bulb', 'fillet', 'fillets', 'portion', 'portions', 'piece', 'pieces', 'item', 'items', 'sheet', 'sheets', 'large', 'medium', 'small']);
+
+function asdaSearchUrl(name) {
+  return 'https://www.asda.com/groceries/search/' + encodeURIComponent(name.trim().toLowerCase());
+}
+function asdaUrlFor(item) {
+  const p = asdaProducts[item.key];
+  return p && p.url ? p.url : asdaSearchUrl(item.name);
+}
+
+// How many packs of the saved product cover what the recipes need.
+// Returns { packs, exact } — exact is false when some amounts can't be converted (e.g. 2 tbsp of a 200 g jar), in which case at least 1 pack.
+function packsNeeded(item, prod) {
+  if (!prod || !(prod.packQty > 0)) return null;
+  const pu = (prod.packUnit || 'items').toLowerCase();
+  const packDim = WEIGHT_VOL[pu] ? WEIGHT_VOL[pu][0] : 'c';
+  const packBase = WEIGHT_VOL[pu] ? prod.packQty * WEIGHT_VOL[pu][1] : prod.packQty;
+  let frac = 0, unknown = (item.extras || []).length > 0;
+  Object.entries(item.parts || {}).forEach(([u, q]) => {
+    const unit = (u || '').toLowerCase();
+    if (WEIGHT_VOL[unit]) {
+      if (WEIGHT_VOL[unit][0] === packDim) frac += q * WEIGHT_VOL[unit][1] / packBase;
+      else unknown = true;
+    } else if (COUNT_UNITS.has(unit)) {
+      if (packDim === 'c') frac += q / packBase;
+      else if (prod.perPack > 0) frac += q / prod.perPack;
+      else unknown = true;
+    } else {
+      unknown = true; // tbsp, tsp, sprig…
+    }
+  });
+  let packs = Math.ceil(frac - 1e-9);
+  if (packs < 1) packs = 1;
+  return { packs, exact: !unknown };
+}
+
+function openAsdaShop() {
+  asdaPending = null;
+  asdaEditing = null;
+  asdaShowDone = false;
+  renderAsdaShop();
+  document.getElementById('asdaModal').classList.add('open');
+}
+function closeAsdaShop() {
+  document.getElementById('asdaModal').classList.remove('open');
+  document.getElementById('asdaConfirm').classList.remove('show');
+  asdaPending = null;
+  asdaEditing = null;
+  renderShopList();
+}
+
+function renderAsdaShop() {
+  asdaItems = collectShopItems();
+  const total = asdaItems.length;
+  const done = asdaItems.filter(i => i.checked).length;
+  const scopeLabel = shopScope === 'next' ? 'next week' : shopScope === 'both' ? 'both weeks' : 'this week';
+  document.getElementById('asdaProgressText').innerHTML = total
+    ? `<strong>${done} of ${total}</strong> in your basket · ${scopeLabel}`
+    : `Nothing on the list for ${scopeLabel}`;
+  document.getElementById('asdaProgressBar').style.width = total ? (done / total * 100) + '%' : '0';
+  document.getElementById('asdaTip').style.display = Object.keys(asdaProducts).length >= 5 ? 'none' : 'block';
+
+  let html = '';
+  if (!total) {
+    html = '<div class="asda-empty">Plan some meals (or add items to the shopping list) and they\'ll appear here.</div>';
+  } else {
+    const todo = asdaItems.filter(i => !i.checked);
+    if (!todo.length) html += '<div class="asda-empty">🎉 All done — head to your Asda basket to check out.</div>';
+    SHOP_AISLES.forEach(([aisle, icon]) => {
+      const inAisle = todo.filter(i => (SHOP_AISLES.some(a => a[0] === i.aisle) ? i.aisle : 'Other') === aisle);
+      if (!inAisle.length) return;
+      html += `<div class="asda-aisle"><div class="aisle-title"><span class="aisle-icon">${icon}</span>${aisle}</div>`;
+      inAisle.forEach(i => { html += renderAsdaItem(i); });
+      html += '</div>';
+    });
+    const doneItems = asdaItems.filter(i => i.checked);
+    if (doneItems.length) {
+      html += `<div class="asda-done-wrap"><button class="expand-toggle ${asdaShowDone ? 'open' : ''}" onclick="asdaShowDone=!asdaShowDone;renderAsdaShop()" style="margin-top:0;background:var(--green-light);border-color:var(--green);color:var(--green);">
+        <span class="arrow">▼</span> ✓ In basket (${doneItems.length})</button>`;
+      if (asdaShowDone) html += '<div style="margin-top:8px;">' + doneItems.map(renderAsdaItem).join('') + '</div>';
+      html += '</div>';
+    }
+  }
+  document.getElementById('asdaList').innerHTML = html;
+}
+
+function renderAsdaItem(item) {
+  const idx = asdaItems.indexOf(item);
+  const prod = asdaProducts[item.key];
+  const need = item.qty + (item.unit && !String(item.qty).includes(item.unit) ? ' ' + item.unit : '');
+  let qtyMain = esc(need), qtyNeed = '';
+  if (prod) {
+    const p = packsNeeded(item, prod);
+    if (p) {
+      qtyMain = `${p.packs} ${p.packs === 1 ? 'pack' : 'packs'}`;
+      qtyNeed = `need ${esc(need)}${p.exact ? '' : ' · check'}`;
+    }
+  }
+  const sub = prod
+    ? `<div class="asda-sub saved">★ ${esc(prod.label || 'Your saved product')}</div>`
+    : `<div class="asda-sub">Opens an Asda search</div>`;
+  const opened = asdaPending === item.checkKey && !item.checked;
+  const editing = asdaEditing === item.checkKey;
+  return `<div class="asda-item ${item.checked ? 'is-done' : ''} ${opened ? 'opened' : ''}">
+    <div class="asda-row">
+      <div class="asda-check ${item.checked ? 'done' : ''}" onclick="toggleAsdaDone(${idx})" title="Mark as in basket"></div>
+      <div class="asda-main" onclick="openAsdaItem(${idx})">
+        <div class="asda-name">${esc(item.name)}</div>
+        ${opened ? '<div class="asda-sub" style="color:var(--accent)">Opened at Asda ↗</div>' : sub}
+      </div>
+      <div class="asda-qty" onclick="openAsdaItem(${idx})">
+        <div class="asda-qty-main">${qtyMain}</div>
+        ${qtyNeed ? `<div class="asda-qty-need">${qtyNeed}</div>` : ''}
+      </div>
+      <div class="asda-go" onclick="openAsdaItem(${idx})">↗</div>
+    </div>
+    ${item.checked ? '' : `<div class="asda-actions">
+      <button class="asda-link" onclick="toggleAsdaEditor(${idx})">${editing ? 'Close' : prod ? 'Edit saved product' : '★ Save as my usual'}</button>
+    </div>`}
+    ${editing ? renderAsdaEditor(item, idx) : ''}
+  </div>`;
+}
+
+function renderAsdaEditor(item, idx) {
+  const p = asdaProducts[item.key] || {};
+  const hasCounts = Object.keys(item.parts || {}).some(u => COUNT_UNITS.has(u));
+  const unit = p.packUnit || 'g';
+  const opts = ['g', 'kg', 'ml', 'l', 'items'].map(u => `<option value="${u}" ${u === unit ? 'selected' : ''}>${u === 'items' ? 'items / pack' : u}</option>`).join('');
+  return `<div class="asda-editor" id="asdaEditor">
+    <div>
+      <label>Asda product link</label>
+      <input class="form-input" id="asdaEdUrl" placeholder="Paste the link from Asda's product page" value="${esc(p.url || '')}" oninput="asdaPrefillFromUrl()">
+      <div class="hint">On the Asda product page, copy the address (or Share → Copy link) and paste it here.</div>
+    </div>
+    <div>
+      <label>Name (optional)</label>
+      <input class="form-input" id="asdaEdLabel" placeholder="e.g. ASDA British Chicken Thighs 1kg" value="${esc(p.label || '')}">
+    </div>
+    <div>
+      <label>Pack size</label>
+      <div class="pack-row">
+        <input class="form-input" id="asdaEdQty" type="number" inputmode="decimal" min="0" step="any" placeholder="e.g. 1" value="${p.packQty || ''}">
+        <select class="form-select" id="asdaEdUnit" onchange="document.getElementById('asdaEdPerWrap').style.display=this.value==='items'?'none':'block'">${opts}</select>
+      </div>
+      <div class="hint">Used to work out how many packs to add, e.g. a 1 kg bag, 500 ml, or 6 items.</div>
+    </div>
+    <div id="asdaEdPerWrap" style="display:${unit === 'items' ? 'none' : 'block'}">
+      <label>About how many in a pack? (optional)</label>
+      <input class="form-input" id="asdaEdPer" type="number" inputmode="decimal" min="0" step="any" placeholder="${hasCounts ? 'e.g. 8 thighs in a 1 kg pack' : 'Only needed if recipes count this item'}" value="${p.perPack || ''}">
+      ${hasCounts ? '<div class="hint">Your recipes count this item (e.g. "4"), so this lets the app turn counts into packs.</div>' : ''}
+    </div>
+    <div class="ed-err" id="asdaEdErr"></div>
+    <div class="ed-btns">
+      <button class="btn-primary" onclick="saveAsdaEditor(${idx})">Save</button>
+      ${asdaProducts[item.key] ? `<button class="btn-outline" onclick="removeAsdaProduct(${idx})">Remove</button>` : ''}
+      <button class="btn-outline" onclick="window.open('${asdaSearchUrl(item.name).replace(/'/g, '%27')}','_blank','noopener')">Search Asda ↗</button>
+    </div>
+  </div>`;
+}
+
+function toggleAsdaEditor(idx) {
+  const item = asdaItems[idx];
+  if (!item) return;
+  asdaEditing = asdaEditing === item.checkKey ? null : item.checkKey;
+  renderAsdaShop();
+  if (asdaEditing) setTimeout(() => document.getElementById('asdaEditor')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50);
+}
+
+// Fill in the name and pack size from the product link where we can (e.g. …/asda-british-chicken-thighs-1kg/123)
+function asdaPrefillFromUrl() {
+  const url = document.getElementById('asdaEdUrl').value.trim();
+  const m = url.match(/asda\.com\/groceries\/product\/(?:[^/?#]+\/)?([^/?#]+)\/\d+/i);
+  if (!m) return;
+  const slug = decodeURIComponent(m[1]).toLowerCase();
+  const labelEl = document.getElementById('asdaEdLabel');
+  if (!labelEl.value.trim()) {
+    labelEl.value = slug.split('-').map(w => w === 'asda' ? 'ASDA' : w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+  const qtyEl = document.getElementById('asdaEdQty');
+  if (!qtyEl.value) {
+    let size = slug.match(/(\d+)-(\d+)(kg|l)\b/);               // "1-1kg" → 1.1 kg
+    let qty, unit;
+    if (size) { qty = parseFloat(size[1] + '.' + size[2]); unit = size[3]; }
+    else if ((size = slug.match(/(\d+(?:\.\d+)?)(kg|g|ml|l|ltr|litre)\b(?!.*\d+(?:\.\d+)?(?:kg|g|ml|l)\b)/))) { qty = parseFloat(size[1]); unit = size[2].startsWith('l') ? 'l' : size[2]; }
+    else if ((size = slug.match(/\b(\d+)-?(?:pack|pk)\b/) || slug.match(/\bx(\d+)\b/))) { qty = parseInt(size[1]); unit = 'items'; }
+    if (qty) {
+      qtyEl.value = qty;
+      const sel = document.getElementById('asdaEdUnit');
+      sel.value = unit;
+      document.getElementById('asdaEdPerWrap').style.display = unit === 'items' ? 'none' : 'block';
+    }
+  }
+}
+
+async function saveAsdaEditor(idx) {
+  const item = asdaItems[idx];
+  if (!item) return;
+  const url = document.getElementById('asdaEdUrl').value.trim();
+  const errEl = document.getElementById('asdaEdErr');
+  const showErr = (t) => { errEl.textContent = t; errEl.style.display = 'block'; };
+  if (!/^https:\/\/([a-z0-9-]+\.)*asda\.com\//i.test(url)) return showErr('Paste a link to an Asda product page (it should start with https://www.asda.com/…)');
+  const packQty = parseFloat(document.getElementById('asdaEdQty').value);
+  const prod = {
+    url,
+    label: document.getElementById('asdaEdLabel').value.trim(),
+    packQty: packQty > 0 ? packQty : null,
+    packUnit: document.getElementById('asdaEdUnit').value,
+    perPack: parseFloat(document.getElementById('asdaEdPer')?.value) || null,
+  };
+  asdaEditing = null;
+  await saveAsdaProduct(item.key, prod);
+  renderAsdaShop();
+  showToast('Saved as your usual ★');
+}
+
+async function removeAsdaProduct(idx) {
+  const item = asdaItems[idx];
+  if (!item) return;
+  asdaEditing = null;
+  await saveAsdaProduct(item.key, null);
+  renderAsdaShop();
+  showToast('Saved product removed');
+}
+
+// Save one product change. Re-reads the latest saved list first so a phone and an iPad don't overwrite each other.
+async function saveAsdaProduct(key, prod) {
+  if (prod) asdaProducts[key] = prod; else delete asdaProducts[key];
+  saveToLocal();
+  if (!dbAvailable) return;
+  const rows = await sbGet('app_state', 'select=*&key=eq.asda&limit=1');
+  if (rows === null) return;
+  const latest = (rows[0] && rows[0].data && rows[0].data.products) || {};
+  if (prod) latest[key] = prod; else delete latest[key];
+  asdaProducts = latest;
+  saveToLocal();
+  if (rows.length) await sbPut('app_state', rows[0].id, { data: { products: latest } });
+  else await sbPost('app_state', { key: 'asda', data: { products: latest } });
+}
+
+function openAsdaItem(idx) {
+  const item = asdaItems[idx];
+  if (!item) return;
+  window.open(asdaUrlFor(item), '_blank', 'noopener');
+  if (!item.checked) {
+    asdaPending = item.checkKey;
+    renderAsdaShop();
+  }
+}
+
+function toggleAsdaDone(idx) {
+  const item = asdaItems[idx];
+  if (!item) return;
+  shopChecked[item.checkKey] = !item.checked;
+  if (item.checked) delete shopChecked[mergeKey(item.name)];
+  if (asdaPending === item.checkKey) { asdaPending = null; document.getElementById('asdaConfirm').classList.remove('show'); }
+  saveState();
+  renderAsdaShop();
+}
+
+function confirmAsdaAdded(added) {
+  const key = asdaPending;
+  asdaPending = null;
+  document.getElementById('asdaConfirm').classList.remove('show');
+  if (added && key) {
+    shopChecked[key] = true;
+    saveState();
+  }
+  renderAsdaShop();
+}
+
+// Coming back from Asda (new tab or the Asda app) → ask whether the item went in the basket
+function asdaOnReturn() {
+  if (document.visibilityState !== 'visible') return;
+  if (!document.getElementById('asdaModal').classList.contains('open') || !asdaPending) return;
+  const item = asdaItems.find(i => i.checkKey === asdaPending);
+  if (!item || item.checked) return;
+  document.getElementById('asdaConfirmText').textContent = `Added ${item.name}?`;
+  document.getElementById('asdaConfirm').classList.add('show');
+}
+document.addEventListener('visibilitychange', asdaOnReturn);
+window.addEventListener('focus', () => setTimeout(asdaOnReturn, 150));
+
+// ═══════════════════════════════════════
 // SERVICE WORKER
 // ═══════════════════════════════════════
 if ('serviceWorker' in navigator) {
@@ -2726,6 +3362,7 @@ if ('serviceWorker' in navigator) {
 
 // STARTUP — check for existing session
 (async () => {
+  if (checkRecoveryLink()) return; // opened from a password-reset email
   const hasSession = await checkSession();
   if (hasSession) {
     showApp();
