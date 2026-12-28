@@ -208,7 +208,9 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .action-list { background:var(--card); border:1px solid var(--ring); border-radius:20px; overflow:hidden; }
 .action-list button, .action-list label.row { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:0 16px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; font-size:16px; font-weight:600; }
 .action-list > :first-child { border-top:none; }
-.action-list .sub2 { margin-left:auto; font-size:14px; font-weight:500; color:var(--muted); }
+.action-list .sub2 { margin-left:auto; padding-left:10px; font-size:14px; font-weight:500; color:var(--muted); white-space:nowrap; flex-shrink:0; }
+.action-list button.current { color:var(--good-ink); }
+.action-list button > svg { flex-shrink:0; }
 .action-list .danger { color:var(--danger); }
 .action-list svg { color:var(--muted); }
 .sugg { background:var(--card); border:2px solid transparent; border-radius:22px; padding:14px; display:flex; gap:12px; align-items:center; width:100%; text-align:left; }
@@ -298,6 +300,20 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .rcard .n { font-size:15px; line-height:19px; font-weight:700; height:38px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .rcard .m { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .rcard.archived { opacity:0.55; }
+/* Compact recipe rows */
+.rlist { background:var(--card); border:1px solid var(--ring); border-radius:22px; overflow:hidden; }
+.rrow { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:8px 14px 8px 10px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; }
+.rrow:first-child { border-top:none; }
+.rrow .tile { width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:9.5px; font-weight:800; letter-spacing:0.2px; text-transform:uppercase; flex-shrink:0; }
+.rrow .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.rrow .n { font-size:15px; font-weight:700; line-height:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rrow .m { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rrow .fav { color:var(--accent); flex-shrink:0; display:flex; }
+.rrow .fav svg { width:16px; height:16px; fill:currentColor; }
+.rrow.archived { opacity:0.55; }
+.day-row .main .s .lk { display:inline-flex; vertical-align:-2px; margin-right:3px; }
+.day-row .main .s .lk svg { width:12px; height:12px; }
+.day-row .act.left-on { color:var(--good-ink); }
 
 /* ═══ Cooking view ═══ */
 .cook { display:none; position:fixed; inset:0; z-index:150; background:var(--bg); overflow-y:auto; }
@@ -390,9 +406,10 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .loading { color:var(--muted); font-size:14px; padding:20px 4px; }
 
 /* ═══ Toast ═══ */
-.toast { position:fixed; left:50%; bottom:calc(var(--safe-bottom) + 90px); transform:translateX(-50%) translateY(20px); background:var(--text); color:var(--bg); border-radius:16px; padding:12px 16px; font-size:14px; font-weight:600; z-index:400; opacity:0; pointer-events:none; transition:all .25s; display:flex; align-items:center; gap:14px; width:max-content; max-width:calc(100vw - 32px); box-shadow:var(--shadow-md); }
+.toast { position:fixed; left:50%; bottom:calc(var(--safe-bottom) + 84px); transform:translateX(-50%) translateY(12px); background:var(--text); color:var(--bg); border-radius:18px; padding:8px 16px; font-size:13px; font-weight:600; line-height:17px; min-height:36px; z-index:400; opacity:0; pointer-events:none; transition:all .25s; display:flex; align-items:center; gap:14px; width:max-content; max-width:calc(100vw - 32px); box-shadow:var(--shadow-md); }
 .toast.show { opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
-.toast button { background:none; border:none; color:var(--bg); font-weight:800; text-decoration:underline; min-height:32px; }
+.toast button { background:none; border:none; color:var(--bg); font-weight:800; text-decoration:underline; min-height:28px; padding:0; font-size:13px; }
+.modal-overlay.open ~ .toast, body:has(.modal-overlay.open) .toast { bottom:calc(var(--safe-bottom) + 16px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -632,7 +649,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
       <label class="search-field"><svg class="i" style="width:17px;height:17px"><use href="#i-search"/></svg><span class="sr">Search recipes</span><input id="recipeSearch" placeholder="Search recipes or ingredients" oninput="renderRecipes()" autocomplete="off"></label>
       <div class="chips" id="filterPills"></div>
       <div class="sort-row"><span class="lbl" id="sortLabel"></span><button onclick="cycleSort()">Sort</button></div>
-      <div class="grid" id="recipes-view"></div>
+      <div class="rlist" id="recipes-view"></div>
     </div>
   </section>
 
@@ -1746,13 +1763,37 @@ function generateWeekInto(plan, lks, lefts, tSlots, which) {
   const other = planFor(which === 'next' ? 'this' : 'next');
   const otherWeek = new Set(Object.values(other).filter(Boolean));
 
+  // Days that have already gone keep what was cooked, and so does any night you've planned leftovers from
+  const tk = todayKey();
+  const firstDay = which === 'this' && tk ? DAYS.indexOf(tk) : 0;
+  const leftoverSources = new Set(DAYS.filter(d => d !== 'sunday' && lefts[d] && lefts[d].from && !lefts[d].auto).map(d => lefts[d].from));
+  const held = (d, i) => !!lks[d] || i < firstDay || (!!plan[d] && leftoverSources.has(plan[d]));
+
   const chosen = [];
-  DAYS.forEach((d, i) => { if (lks[d] && plan[d]) { const r = byId(plan[d]); if (r) chosen.push({ idx: i, recipe: r }); } });
+  DAYS.forEach((d, i) => { if (held(d, i) && plan[d]) { const r = byId(plan[d]); if (r) chosen.push({ idx: i, recipe: r }); } });
   const used = new Set(chosen.map(c => c.recipe.id));
 
+  // Leftovers the app added on the last shuffle are redone; ones you chose yourself stay
+  DAYS.forEach((d, i) => { if (d !== 'sunday' && lefts[d] && lefts[d].auto && !held(d, i)) lefts[d] = false; });
+  let autoCount = 0;
+  // A batch cook gets one leftovers night: two days later, or the day after if that's taken.
+  // Never later than that, because cooked leftovers should be eaten within 48 hours.
+  const autoLeftovers = (i, r) => {
+    if (!r || !hasTag(r, 'batch') || autoCount >= 2) return;
+    if (DAYS.some(d => d !== 'sunday' && lefts[d] && lefts[d].from === r.id)) return;
+    for (const j of [i + 2, i + 1]) {
+      const d = DAYS[j];
+      if (!d || held(d, j) || lefts[d] || (useThemes && dayThemes[d] === 'skip')) continue;
+      lefts[d] = { from: r.id, auto: true };
+      plan[d] = null;
+      autoCount++;
+      return;
+    }
+  };
+
   DAYS.forEach((day, i) => {
-    if (lks[day]) return;
     if (day !== 'sunday' && lefts[day]) return;
+    if (held(day, i)) { autoLeftovers(i, byId(plan[day])); return; }
     let pool = null;
     if (useThemes) {
       const theme = dayThemes[day];
@@ -1762,7 +1803,7 @@ function generateWeekInto(plan, lks, lefts, tSlots, which) {
     if (!pool) pool = day === 'sunday' ? (slow.length ? slow : adult) : (regular.length >= 5 ? regular : adult);
     const pick = pickFor(pool, { exclude: used, dayIdx: i, chosen, otherWeek });
     plan[day] = pick ? pick.id : null;
-    if (pick) { used.add(pick.id); chosen.push({ idx: i, recipe: pick }); }
+    if (pick) { used.add(pick.id); chosen.push({ idx: i, recipe: pick }); autoLeftovers(i, pick); }
   });
 
   const tPool = recipes.filter(r => !r.archived && isToddlerRecipe(r));
@@ -1860,9 +1901,17 @@ function nextDayContext() {
   if (g === 5) return null;
   return { which: 'this', day: DAYS[g + 1] };
 }
+function thawNight(day) {
+  const i = DAYS.indexOf(day);
+  return (i <= 0 ? 'Sat' : DAY_SHORT[DAYS[i - 1]]) + ' night';
+}
 function frozenNeeds(which, day) {
   const plan = planFor(which), lefts = leftoversFor(which);
-  if (day !== 'sunday' && lefts[day]) return [];
+  if (day !== 'sunday' && lefts[day]) {
+    const v = lefts[day];
+    if (v && v.freezer) return [{ key: which + ':' + day + ':freezer:' + v.freezer.toLowerCase(), text: 'a portion of ' + v.freezer, forName: 'leftovers', freezerItem: v.freezer }];
+    return [];
+  }
   const r = byId(plan[day]);
   if (!r) return [];
   const out = [];
@@ -1874,7 +1923,7 @@ function frozenNeeds(which, day) {
   freezePlan(which).forEach(item => item.freeze.forEach(f => {
     if (f.day === day) out.push({ key: which + ':' + day + ':' + item.key, text: amountFor(f) + ' ' + item.name.toLowerCase() });
   }));
-  return out.map(o => Object.assign(o, { recipe: r }));
+  return out.map(o => Object.assign(o, { forName: r.name }));
 }
 function getThawReminders() {
   const ctx = nextDayContext();
@@ -1883,6 +1932,12 @@ function getThawReminders() {
 }
 function markThawed(key) {
   thawDone[key] = true;
+  // A portion out of the freezer for a leftovers night comes off the freezer list
+  const m = key.match(/:freezer:(.+)$/);
+  if (m) {
+    const f = freezer.find(x => x.name.toLowerCase() === m[1]);
+    if (f) { f.qty -= 1; if (f.qty <= 0) freezer = freezer.filter(x => x !== f); }
+  }
   saveState();
   renderTonight();
   showToast('Nice, it\'s in the fridge');
@@ -1902,7 +1957,7 @@ function pushBackDay() {
     const d = DAYS[i], p = DAYS[i - 1];
     weekPlan[d] = weekPlan[p];
     locks[d] = !!locks[p];
-    leftovers[d] = p === 'sunday' ? false : !!leftovers[p];
+    leftovers[d] = p === 'sunday' ? false : (leftovers[p] || false);
   }
   weekPlan[tk] = null;
   locks[tk] = false;
@@ -1928,6 +1983,20 @@ function pushBackDay() {
 // ═══════════════════════════════════════
 // TONIGHT
 // ═══════════════════════════════════════
+function leftoverInfo(which, day) {
+  const v = leftoversFor(which)[day];
+  if (!v || day === 'sunday') return null;
+  if (typeof v === 'object' && v.freezer) return { name: 'Leftover ' + v.freezer, sub: 'From the freezer', freezer: v.freezer };
+  if (typeof v === 'object' && v.from) {
+    const r = byId(v.from);
+    if (r) {
+      const src = DAYS.find(d => planFor(which)[d] === r.id && DAYS.indexOf(d) < DAYS.indexOf(day));
+      return { name: 'Leftover ' + r.name, sub: src ? 'From ' + DAY_LONG[src] + (v.auto ? ' · added by shuffle' : '') : 'No cooking', recipe: r };
+    }
+  }
+  const p = previousMealName(which, day);
+  return { name: p ? 'Leftover ' + p : 'Leftovers', sub: 'No cooking' };
+}
 function previousMealName(which, day) {
   const plan = planFor(which), lefts = leftoversFor(which);
   for (let i = DAYS.indexOf(day) - 1; i >= 0; i--) {
@@ -1940,12 +2009,15 @@ function previousMealName(which, day) {
 }
 function dayLine(which, d) {
   const plan = planFor(which), lefts = leftoversFor(which);
-  if (d !== 'sunday' && lefts[d]) { const p = previousMealName(which, d); return { name: p ? 'Leftover ' + p : 'Leftovers', quiet: false, tag: 'Leftovers' }; }
+  if (d !== 'sunday' && lefts[d]) {
+    const li = leftoverInfo(which, d);
+    return { name: li.name, quiet: false, tag: li.freezer ? 'Thaw ' + thawNight(d) : 'Leftovers' };
+  }
   if (useThemes && dayThemes[d] === 'skip' && !plan[d]) return { name: 'Night off', quiet: true, tag: '' };
   const r = byId(plan[d]);
   if (!r) return { name: 'Nothing planned', quiet: true, tag: '' };
   const frozen = frozenNeeds(which, d).length;
-  return { name: r.name, quiet: false, tag: frozen ? 'Freezer' : typeStyle(r).label, r };
+  return { name: r.name, quiet: false, tag: frozen ? 'Thaw ' + thawNight(d) : typeStyle(r).label, r };
 }
 
 function renderTonight() {
@@ -1970,12 +2042,12 @@ function renderTonight() {
       </div>
     </div>`;
   } else if (tk !== 'sunday' && leftovers[tk]) {
-    const p = previousMealName('this', tk);
+    const li = leftoverInfo('this', tk);
     html += `<div class="hero">
       <div class="hero-top"><span class="hero-label">Tonight</span><span class="chip-accent">Leftovers</span></div>
-      <div class="hero-title">${esc(p ? 'Leftover ' + p : 'Leftovers')}</div>
-      <div class="hero-meta"><span>No cooking tonight</span></div>
-      <div class="hero-actions"><button class="go" onclick="openDayActions('${tk}','this')">Change tonight</button></div>
+      <div class="hero-title">${esc(li.name)}</div>
+      <div class="hero-meta"><span>No cooking tonight</span>${li.sub && li.sub !== 'No cooking' ? `<span>${esc(li.sub.replace(' · added by shuffle', ''))}</span>` : ''}</div>
+      <div class="hero-actions"><button class="go" onclick="openLeftoverPicker('${tk}','this')">Change tonight</button>${li.recipe ? `<button class="sq" aria-label="View recipe" onclick="openCook('${li.recipe.id}',{})">${icon('book')}</button>` : ''}</div>
     </div>`;
   } else {
     const r = byId(weekPlan[tk]);
@@ -2002,7 +2074,7 @@ function renderTonight() {
   }
 
   getThawReminders().forEach(t => {
-    html += `<div class="notice"><div class="txt"><strong>Before bed:</strong> move ${esc(t.text)} to the fridge for ${esc(t.dayName)}\u2019s ${esc(t.recipe.name)}</div>
+    html += `<div class="notice"><div class="txt"><strong>Before bed:</strong> move ${esc(t.text)} to the fridge for ${esc(t.dayName)}\u2019s ${esc(t.forName)}</div>
       <button class="done-btn" onclick="markThawed('${jsq(t.key)}')">Done</button></div>`;
   });
 
@@ -2059,7 +2131,11 @@ function renderPlan() {
     const isSkip = useThemes && dayThemes[d] === 'skip' && !plan[d];
     const r = byId(plan[d]);
     let name, sub = '', subCls = '', quiet = false;
-    if (isLeft) { const p = previousMealName(which, d); name = p ? 'Leftover ' + p : 'Leftovers'; sub = 'No cooking'; }
+    if (isLeft) {
+      const li = leftoverInfo(which, d);
+      name = li.name;
+      sub = li.freezer ? 'From the freezer · thaw ' + thawNight(d) : li.sub;
+    }
     else if (isSkip) { name = 'Night off'; sub = 'Takeaway or skip'; quiet = true; }
     else if (r) {
       name = r.name;
@@ -2071,15 +2147,15 @@ function renderPlan() {
         const bits = [];
         if (d === 'sunday' && hasTag(r, 'slow_cooker')) bits.push('Slow cooker'); else if (TYPE_INFO[r.meal_type]) bits.push(TYPE_INFO[r.meal_type][0]);
         if (r.prep_time) bits.push(r.prep_time + ' min');
-        if (frozen.length) bits.push('uses the freezer');
+        if (frozen.length) bits.unshift('Thaw ' + thawNight(d));
         sub = bits.join(' · ');
       }
     } else { name = 'Nothing planned'; sub = 'Tap to choose'; quiet = true; }
     const locked = !!lks[d];
     return `<div class="day-row ${today ? 'today' : ''}">
       <div class="date"><span class="d1">${DAY_SHORT[d]}</span><span class="d2">${date}</span></div>
-      <button class="main" onclick="openDayActions('${d}','${which}')"><span class="n ${quiet ? 'quiet' : ''}">${esc(name)}</span><span class="s ${subCls}">${esc(sub)}</span></button>
-      ${isLeft ? '' : `<button class="act ${locked ? 'on' : ''}" aria-pressed="${locked}" aria-label="${locked ? 'Unlock' : 'Lock'} ${DAY_LONG[d]}" onclick="toggleLock('${d}')">${icon(locked ? 'lock' : 'unlock')}</button>`}
+      <button class="main" onclick="openDayActions('${d}','${which}')"><span class="n ${quiet ? 'quiet' : ''}">${esc(name)}</span><span class="s ${subCls}">${locked && !isLeft ? `<span class="lk" aria-label="Locked">${icon('lock')}</span>` : ''}${esc(sub)}</span></button>
+      ${d === 'sunday' ? '<span class="act" aria-hidden="true"></span>' : `<button class="act ${isLeft ? 'left-on' : ''}" aria-pressed="${!!isLeft}" aria-label="Leftovers on ${DAY_LONG[d]}" onclick="openLeftoverPicker('${d}','${which}')">${icon('box')}</button>`}
       <button class="act" aria-label="Swap ${DAY_LONG[d]}" onclick="openSwap('${d}','${which}')">${icon('shuffle')}</button>
     </div>`;
   }).join('');
@@ -2098,7 +2174,7 @@ function toggleShare() {
   shareIngredients = !shareIngredients;
   saveState();
   renderPlan();
-  showToast(shareIngredients ? 'Share ingredients is on. Shuffle to use it' : 'Share ingredients is off');
+  showToast(shareIngredients ? 'Sharing on. Shuffle to use it' : 'Sharing off');
 }
 
 function toggleLock(day) {
@@ -2110,17 +2186,33 @@ function toggleLock(day) {
 
 function toggleLeftover(day) {
   const lefts = getActiveLeftovers(), plan = getActivePlan(), lks = getActiveLocks();
-  lefts[day] = !lefts[day];
-  if (lefts[day]) { plan[day] = null; lks[day] = false; }
+  if (!lefts[day]) return openLeftoverPicker(day, viewingWeek);
+  lefts[day] = false;
   saveState();
   renderAll();
 }
 
+// When a meal changes, the leftovers nights it was feeding change with it
+function mealChanged(which, day, oldId, newId) {
+  if (!oldId || oldId === newId) return;
+  const plan = planFor(which), lefts = leftoversFor(which);
+  if (DAYS.some(d => plan[d] === oldId)) return;
+  const r = byId(newId);
+  DAYS.forEach((d, i) => {
+    const v = d !== 'sunday' && lefts[d];
+    if (!v || v.from !== oldId || i <= DAYS.indexOf(day)) return;
+    if (r && (!v.auto || hasTag(r, 'batch'))) lefts[d] = Object.assign({}, v, { from: newId });
+    else lefts[d] = false;
+  });
+}
+
 function clearMeal(day) {
   const plan = getActivePlan(), lks = getActiveLocks(), lefts = getActiveLeftovers();
+  const oldId = plan[day];
   plan[day] = null;
   lks[day] = false;
   if (day !== 'sunday') lefts[day] = false;
+  mealChanged(viewingWeek, day, oldId, null);
   saveState();
   renderAll();
 }
@@ -2145,7 +2237,7 @@ function openDayActions(day, which) {
   rows.push(`<button onclick="closeSheet('dayActions');openSwap('${day}','${viewingWeek}')">${icon('shuffle')}Suggest something else</button>`);
   rows.push(`<button onclick="closeSheet('dayActions');openPickModal('${day}')">${icon('list')}Choose from all recipes</button>`);
   rows.push(`<button onclick="closeSheet('dayActions');lazySwap('${day}')">${icon('moon')}Lazy night</button>`);
-  if (day !== 'sunday') rows.push(`<button onclick="closeSheet('dayActions');toggleLeftover('${day}')">${icon('box')}${isLeft ? 'Not leftovers' : 'Leftovers night'}</button>`);
+  if (day !== 'sunday') rows.push(`<button onclick="closeSheet('dayActions');openLeftoverPicker('${day}','${viewingWeek}')">${icon('box')}${isLeft ? 'Change leftovers' : 'Leftovers night'}</button>`);
   if (!isLeft) rows.push(`<button onclick="closeSheet('dayActions');toggleLock('${day}')">${icon(lks[day] ? 'unlock' : 'lock')}${lks[day] ? 'Unlock this day' : 'Lock this day'}</button>`);
   if (r || isLeft) rows.push(`<button class="danger" onclick="closeSheet('dayActions');clearMeal('${day}')">${icon('trash')}Clear this day</button>`);
   document.getElementById('dayActionsList').innerHTML = rows.join('');
@@ -2166,6 +2258,65 @@ function openKidActions(i) {
   openSheet('dayActions');
 }
 
+// Choose what a leftovers night is eating up
+let leftoverCtx = null;
+function openLeftoverPicker(day, which) {
+  if (day === 'sunday') return;
+  which = which || viewingWeek;
+  viewingWeek = which;
+  leftoverCtx = { day, which };
+  const plan = planFor(which), lefts = leftoversFor(which);
+  const cur = lefts[day];
+  const idx = DAYS.indexOf(day);
+  document.getElementById('dayActionsTitle').textContent = 'Leftovers on ' + DAY_LONG[day];
+  document.getElementById('dayActionsSub').textContent = 'What are you eating up?';
+  const rows = [];
+  const seen = new Set();
+  DAYS.slice(0, idx).forEach(d => {
+    if (d !== 'sunday' && lefts[d]) return;
+    const r = byId(plan[d]);
+    if (!r || seen.has(r.id)) return;
+    seen.add(r.id);
+    const on = cur && cur.from === r.id;
+    rows.push(`<button class="${on ? 'current' : ''}" onclick="setLeftover({from:'${r.id}'})">${icon(hasTag(r, 'batch') ? 'pot' : 'box')}${esc(r.name)}<span class="sub2">${DAY_LONG[d]}${on ? ' · chosen' : ''}</span></button>`);
+  });
+  if (which === 'next') {
+    // Next week can eat up the end of this week
+    DAYS.slice(3).forEach(d => {
+      if (d !== 'sunday' && leftovers[d]) return;
+      const r = byId(weekPlan[d]);
+      if (!r || seen.has(r.id)) return;
+      seen.add(r.id);
+      rows.push(`<button onclick="setLeftover({from:'${r.id}'})">${icon('box')}${esc(r.name)}<span class="sub2">This ${DAY_LONG[d]}</span></button>`);
+    });
+  }
+  freezer.filter(f => f.qty > 0).forEach(f => {
+    const on = cur && cur.freezer === f.name;
+    rows.push(`<button class="${on ? 'current' : ''}" onclick="setLeftover({freezer:'${jsq(f.name)}'})">${icon('snow')}${esc(f.name)}<span class="sub2">Freezer · ${f.qty} left</span></button>`);
+  });
+  if (!rows.length) rows.push(`<div class="empty-note" style="padding:14px 16px">Nothing earlier this week or in the freezer yet.</div>`);
+  if (cur) rows.push(`<button class="danger" onclick="setLeftover(null)">${icon('x')}Not leftovers, plan a meal</button>`);
+  document.getElementById('dayActionsList').innerHTML = rows.join('');
+  openSheet('dayActions');
+}
+function setLeftover(v) {
+  const { day, which } = leftoverCtx || {};
+  if (!day) return;
+  const lefts = leftoversFor(which), plan = planFor(which);
+  closeSheet('dayActions');
+  if (v) {
+    lefts[day] = v;
+    plan[day] = null;
+    locksFor(which)[day] = false;
+  } else {
+    lefts[day] = false;
+  }
+  saveState();
+  renderAll();
+  if (v) showToast(DAY_LONG[day] + ': ' + leftoverInfo(which, day).name.toLowerCase().replace(/^leftover /, 'leftover '));
+  else showToast(DAY_LONG[day] + ' is free. Tap shuffle to fill it');
+}
+
 function lazySwap(day) {
   let pool = recipes.filter(r => !r.archived && !isToddlerRecipe(r) && hasTag(r, 'lazy'));
   if (useThemes && dayThemes[day] && dayThemes[day] !== 'any' && dayThemes[day] !== 'skip') {
@@ -2178,8 +2329,10 @@ function lazySwap(day) {
   const exclude = new Set(DAYS.filter(d => plan[d]).map(d => plan[d]));
   const pick = pickFor(pool, { exclude, dayIdx: DAYS.indexOf(day), chosen: chosenFromPlan(viewingWeek, day) });
   if (!pick) return;
+  const oldId = plan[day];
   setActivePlan(day, pick.id);
   if (day !== 'sunday') getActiveLeftovers()[day] = false;
+  mealChanged(viewingWeek, day, oldId, pick.id);
   saveState();
   renderAll();
   showToast('Lazy night: ' + pick.name);
@@ -2308,8 +2461,10 @@ function chooseSwap(id) {
   const r = byId(id);
   if (ctx.isToddler) toddlerFor(ctx.which)[ctx.day] = id;
   else {
+    const oldId = planFor(ctx.which)[ctx.day];
     planFor(ctx.which)[ctx.day] = id;
     if (ctx.day !== 'sunday') leftoversFor(ctx.which)[ctx.day] = false;
+    mealChanged(ctx.which, ctx.day, oldId, id);
   }
   closeSheet('swapSheet');
   saveState();
@@ -2351,8 +2506,10 @@ function renderPickList() {
 function pickRecipe(recipeId) {
   if (typeof pickingDay === 'number') setActiveToddlerSlot(pickingDay, recipeId);
   else {
+    const oldId = getActivePlan()[pickingDay];
     setActivePlan(pickingDay, recipeId);
     if (pickingDay !== 'sunday') getActiveLeftovers()[pickingDay] = false;
+    mealChanged(viewingWeek, pickingDay, oldId, recipeId);
   }
   closePickModal();
   saveState();
@@ -2420,7 +2577,7 @@ function clearCheckedShop() {
   shopChecked = {};
   saveState();
   renderShopList();
-  showToast(before !== lowStaples.length ? 'New shop started. Bought staples are back in stock' : 'New shop started');
+  showToast('New shop started');
 }
 
 function clearAllShop() {
@@ -2558,11 +2715,12 @@ function renderRecipes() {
     const ts = typeStyle(r);
     const rt = ratingOf(r.id);
     const meta = [r.prep_time ? r.prep_time + ' min' : '', rt !== null ? '★ ' + rt.toFixed(1) : '', lastCookedText(r)].filter(Boolean).join(' · ');
-    return `<button class="rcard ${r.archived ? 'archived' : ''}" onclick="openCook('${r.id}',{})">
-      <span class="band" style="background:${ts.bg};color:${ts.ink}"><span class="ty">${esc(ts.label)}</span>${r.is_favourite ? `<span role="img" aria-label="Favourite">${icon('heart', 16)}</span>` : ''}</span>
-      <span class="body"><span class="n">${esc(r.name)}</span><span class="m">${esc(meta)}</span></span>
+    return `<button class="rrow ${r.archived ? 'archived' : ''}" onclick="openCook('${r.id}',{})">
+      <span class="tile" style="background:${ts.bg};color:${ts.ink}">${esc(ts.short)}</span>
+      <span class="txt"><span class="n">${esc(r.name)}</span><span class="m">${esc(meta)}</span></span>
+      ${r.is_favourite ? `<span class="fav" role="img" aria-label="Favourite">${icon('heart')}</span>` : ''}
     </button>`;
-  }).join('') : '<div class="empty-note" style="grid-column:1/-1">No recipes match.</div>';
+  }).join('') : '<div class="empty-note" style="padding:16px">No recipes match.</div>';
 }
 
 async function toggleFavourite(id) {
@@ -2614,8 +2772,10 @@ function openRecipeMenu(id) {
   openSheet('recipeMenu');
 }
 function useRecipeOn(id, day) {
+  const oldId = weekPlan[day];
   weekPlan[day] = id;
   if (day !== 'sunday') leftovers[day] = false;
+  mealChanged('this', day, oldId, id);
   closeSheet('recipeMenu');
   saveState();
   renderAll();
