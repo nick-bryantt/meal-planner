@@ -1,15 +1,15 @@
-const CACHE_NAME = 'meal-planner-v2';
+const CACHE_NAME = 'meal-planner-v3';
 const ASSETS = [
   '/meal-planner/',
   '/meal-planner/index.html',
   '/meal-planner/manifest.json',
-  'https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@400;500;600;700&display=swap'
+  'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Geist:wght@400;500;600;700;800&display=swap'
 ];
 
 // Install — cache core assets
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then(cache => Promise.all(ASSETS.map(a => cache.add(a).catch(() => null))))
   );
   self.skipWaiting();
 });
@@ -31,7 +31,9 @@ self.addEventListener('fetch', event => {
   // Supabase API calls — always network
   if (url.hostname.includes('supabase.co')) {
     event.respondWith(
+      // No connection: answer with a proper failure (503) so the app switches to offline mode
       fetch(event.request).catch(() => new Response('{"error":"offline"}', {
+        status: 503,
         headers: { 'Content-Type': 'application/json' }
       }))
     );

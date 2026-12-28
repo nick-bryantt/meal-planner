@@ -1,12 +1,12 @@
 {
   "name": "Meal Planner",
   "short_name": "Meals",
-  "description": "Family meal planner with weekly planning, shopping lists, and toddler meals",
+  "description": "Family meal planner: weekly plan, shopping list and recipes",
   "start_url": "/meal-planner/",
   "scope": "/meal-planner/",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#FAF7F2",
+  "background_color": "#F3F2EF",
+  "theme_color": "#F3F2EF",
   "orientation": "any",
   "icons": [
     {
