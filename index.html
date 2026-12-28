@@ -303,6 +303,13 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .rcard.archived { opacity:0.55; }
 .form-input.guess, .ing-form-row input.guess { border-color:var(--warn-ink); background:var(--warn-tint); }
 .ing-form-row input::-webkit-calendar-picker-indicator { display:none !important; }
+/* Recipe editor: the form scrolls in its own area, so the save bar never sits over an ingredient */
+.modal.editor { display:flex; flex-direction:column; overflow:hidden; padding:10px 0 0; max-height:calc(92dvh - var(--kb, 0px)); }
+.modal.editor::before { flex-shrink:0; }
+.editor-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:0 20px 18px; }
+.editor-foot { flex-shrink:0; display:flex; gap:8px; padding:12px 20px calc(var(--safe-bottom) + 12px); background:var(--bg); border-top:1px solid var(--line); }
+#recipeModal { padding-bottom:var(--kb, 0px); }
+#recipeModal.typing .editor-foot { padding-bottom:12px; }
 /* Compact recipe rows */
 .rlist { background:var(--card); border:1px solid var(--ring); border-radius:22px; overflow:hidden; }
 .rrow { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:8px 14px 8px 10px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; }
@@ -413,6 +420,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .toast.show { opacity:1; transform:translateX(-50%) translateY(0); pointer-events:auto; }
 .toast button { background:none; border:none; color:var(--bg); font-weight:800; text-decoration:underline; min-height:28px; padding:0; font-size:13px; }
 .modal-overlay.open ~ .toast, body:has(.modal-overlay.open) .toast { bottom:calc(var(--safe-bottom) + 16px); }
+body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 0px) + 88px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; }
@@ -777,7 +785,8 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 
   <!-- RECIPE EDITOR -->
   <div class="modal-overlay" id="recipeModal">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
+    <div class="modal editor" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
+      <div class="editor-scroll" id="editorScroll">
       <h2 id="recipeModalTitle">Add recipe</h2>
       <div class="form-group" id="scrapeSection">
         <button class="btn-outline" onclick="pasteRecipe()" id="pasteBtn" style="width:100%;height:48px;margin-bottom:12px;"><svg class="i" style="width:18px;height:18px;margin-right:8px;vertical-align:-4px"><use href="#i-copy"/></svg>Paste recipe text</button>
@@ -837,8 +846,9 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
         <label class="form-label" for="rNotes">Notes</label>
         <textarea class="form-input" id="rNotes" placeholder="Anything to remember" rows="3" style="resize:vertical;"></textarea>
       </div>
-      <div style="display:flex;gap:8px;margin-top:18px;">
-        <button class="btn-primary" onclick="saveRecipe()" style="flex:1;height:52px;">Save recipe</button>
+      </div>
+      <div class="editor-foot">
+        <button class="btn-primary" id="saveRecipeBtn" onclick="saveRecipe()" style="flex:1;height:52px;">Save recipe</button>
         <button class="btn-outline" onclick="closeRecipeModal()" style="height:52px;">Cancel</button>
       </div>
     </div>
@@ -916,7 +926,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -3541,6 +3551,19 @@ function resetImport(recipe) {
   document.getElementById('scaleRow').style.display = 'none';
   ['rTime', 'rName'].forEach(id => document.getElementById(id).classList.remove('guess'));
   importServes = null;
+  document.getElementById('editorScroll').scrollTop = 0;
+}
+// Keep the save bar above the phone's keyboard
+if (window.visualViewport) {
+  const fitKeyboard = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - visualViewport.height - visualViewport.offsetTop));
+    const m = document.getElementById('recipeModal');
+    const up = kb > 120 && visualViewport.scale <= 1.01;
+    document.documentElement.style.setProperty('--kb', (up ? kb : 0) + 'px');
+    m.classList.toggle('typing', up);
+  };
+  visualViewport.addEventListener('resize', fitKeyboard);
+  visualViewport.addEventListener('scroll', fitKeyboard);
 }
 // The iPhone shortcut opens the app at #import
 function checkImportHash() {
@@ -3722,7 +3745,12 @@ function toggleTagOption(el) { el.classList.toggle('selected'); }
 
 async function saveRecipe() {
   const name = document.getElementById('rName').value.trim();
-  if (!name) return showToast('Recipe needs a name');
+  if (!name) { const el = document.getElementById('rName'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); return showToast('Recipe needs a name'); }
+  const saveBtn = document.getElementById('saveRecipeBtn');
+  if (saveBtn.disabled) return;
+  saveBtn.disabled = true;
+  saveBtn.textContent = 'Saving…';
+  try {
 
   const tags = [...document.querySelectorAll('#rTags .tag-option.selected')].map(t => t.dataset.tag);
   const prepTime = parseInt(document.getElementById('rTime').value) || null;
@@ -3777,10 +3805,12 @@ async function saveRecipe() {
     }
   }
 
+  const wasEditing = !!editingRecipeId;
   saveToLocal();
   closeRecipeModal();
   renderAll();
-  showToast(editingRecipeId ? 'Recipe updated' : 'Recipe added');
+  showToast(wasEditing ? 'Recipe updated' : 'Recipe added');
+  } finally { saveBtn.disabled = false; saveBtn.textContent = 'Save recipe'; }
 }
 
 // ═══════════════════════════════════════
