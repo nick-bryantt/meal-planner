@@ -3136,7 +3136,11 @@ function normaliseText(raw) {
   return t.replace(/(\d)\s*[–—]\s*(?=\d)/g, '$1-');
 }
 const BULLET = /^\s*(?:[*•·●▪◦‣∙○■□–—-]|\u2705|\u2714|[\u25AA-\u25FE])\s*/;
-const ING_HEAD = /^(?:the |full |all )?(?:ingredients?|what you(?:'|’)?(?:ll)? need|you(?:'|’)?ll need|shopping list)\b[^\d]{0,30}$/i;
+const ING_HEAD = /^(?:the |full |all )?(?:ingredients?(?: list)?|(?:what |things |all )?you(?:(?:'|’)?ll| will)? need|shopping list)\b(?:[^\d]{0,30}|\W*(?:to |for |\(|- )*(?:serves?|servings?|makes|feeds|people|portions)?\W*\d{1,2}(?:\s*-\s*\d{1,2})?\W*(?:people|portions|servings)?\W*)$/i;
+// Likes, usernames, view counts, calories and "serves 4" lines are never ingredients
+const NOISE = /\bliked by\b|^\d[\d.,]*\s*[KM]?$|^view (?:all|\d)|^(?:serves?|servings?|makes|feeds|prep(?: time)?|cook(?:ing)?(?: time)?|total(?: time)?|ready in|time|macros?|calories|nutrition(?:al)?|per (?:serving|portion)|approx\.? macros)\b\W*(?:\d|$|:|for\b|per\b|\()|\d\s*(?:kcals?|cals?|calories)\b|\b(?:kcals?|calories)\s*[:=-]?\s*\d|\d\s*g\s*(?:of\s+)?(?:protein|carbs?|carbohydrates?|fats?|fib(?:re|er))\b(?!\s*(?:powder|yog|bar|pasta|bread|free|greek))|^(?:protein|carbs?|fats?|fib(?:re|er))\s*[:=-]?\s*\d+\s*g?\W*$/i;
+// A sentence that starts with a cooking verb means the method has begun, even with no heading
+const COOK_START = /^(?:step \d|first(?:ly)?|start|begin|to (?:make|cook|prepare|start)|in (?:a|the|your)|into (?:a|the)|on (?:a|the)|using|once|while|meanwhile|next|then|when|now|season|roast|whisk|heat|add|cook|fry|pan[- ]fry|pre-?heat|place|mix|combine|bring|boil|drain|chop|slice|dice|pour|melt|toss|stir|blend|put|marinate|coat|serve|grill|bake|simmer|sear|saut[eé]|remove|cut|prep|prepare|make|set|turn|rinse|pat|rub|spread|layer|wrap|assemble|crush|mash|soak|steam|air ?fry|brown|cover|dump|throw|pop|grab|lay|line|top|finish|plate|enjoy|leave|let|transfer|return|reduce|squeeze|sprinkle|drizzle|spoon|fold|roll|form|shape|divide|crack|beat|warm|toast|soften)\b/i;
 const METHOD_HEAD = /^(?:the )?(?:method|instructions?|directions?|steps?|preparation|how to(?: make(?: it)?)?|to make|let(?:'|’)?s make it|cooking steps)\b[^\d]{0,24}$/i;
 const SERVE_HEAD = /^(?:to serve|to garnish|for garnish|garnish(?:es)?|for serving|serve with|to finish|toppings?|optional(?: toppings?)?)\s*(?::|-)\s*/i;
 
@@ -3178,7 +3182,10 @@ function parseIngredient(text, listGuess) {
   let optional = false;
   s = s.replace(/\s*[(\[]?\boptional\b[)\]]?/i, () => { optional = true; return ''; });
   if (!s) return null;
-  let qty = null, unit = '', guess = false;
+  let qty = null, unit = '', guess = false, swap = '';
+  // "Parmesan - 60g", "Chicken breast (500g)", "Eggs x2" → amount first
+  const back = s.match(new RegExp('^([a-z][a-z\\s\'’-]{2,40}?)\\s*(?:[-–—:=]|\\(|\\bx)\\s*(' + NUM + '\\s*(?:' + UNIT_RE + ')?)\\s*\\)?$', 'i'));
+  if (back) s = back[2] + ' ' + back[1];
   s = s.replace(/^(?:a|one)\s+(?=(?:small |large |big |good )?(?:pinch|handful|bunch|dash|knob|splash|drizzle|tin|can|pack|jar|bag|clove|slice)\b)/i, '1 ').replace(/^(?:about|approx\.?|around|roughly|~)\s*(?=\d)/i, '');
   s = s.replace(/^half an?\s+/i, '0.5 ');
   s = s.replace(/^(handful|bunch|pinch|dash)\s+(?:of\s+)?/i, '1 $1 ');
@@ -3189,7 +3196,7 @@ function parseIngredient(text, listGuess) {
   const tin = s.match(new RegExp('^(?:(' + NUM + ')\\s*(?:x\\s*)?)?[(]?\\s*' + NUM + '\\s*-?(?:g|ml|oz|ounces?)\\s*[)]?\\s*(tins?|cans?|jars?|packs?|packets?|bags?)\\s+(?:of\\s+)?(.+)$', 'i'));
   if (tin) { qty = tin[1] ? toNum(tin[1]) : 1; unit = unitOf(tin[2]); s = tin[3]; }
   else {
-    const m = s.match(new RegExp('^(' + NUM + ')(?:\\s*(?:-|to)\\s*(' + NUM + '))?\\s*(?:x\\s+)?(.*)$', 'i'));
+    const m = s.match(new RegExp('^(' + NUM + ')(?:\\s*(?:-|to|or)\\s*(' + NUM + '))?\\s*(?:x\\s+)?(.*)$', 'i'));
     if (m) {
       qty = toNum(m[2] || m[1]);
       s = m[3].replace(/^(?:heaped|level|large|small|medium|big|generous|scant)\s+(?=(?:tbsp|tsp|tablespoon|teaspoon|handful|bunch|pinch))/i, '');
@@ -3203,7 +3210,16 @@ function parseIngredient(text, listGuess) {
   }
   if (qty !== null && Math.abs(qty % 1 - 0.5001) < 1e-6) { qty = Math.floor(qty) + 0.5; guess = true; }
   s = s.replace(/\s*\([^)]*\)/g, p => /drained|frozen|cooked|raw|boneless/i.test(p) ? ', ' + p.replace(/[()]/g, '').trim() : '').replace(/\s*(?:,?\s*(?:to taste|as needed|for (?:frying|serving|garnish)))\s*$/i, '');
-  s = s.replace(/^(?:fresh|large|medium|small)\s+(?=garlic|onion|carrot|egg)/i, '');
+  s = s.replace(/^of\s+/i, '').replace(/^(?:(?:extra[- ])?(?:large|small)|medium(?:[- ]sized)?|big|good quality|high quality|nice)\s+/i, '').replace(/^fresh\s+(?=garlic|onion|carrot|egg)/i, '');
+  s = s.replace(/\s*(?:\bplus|\+|&|\band)\s+(?:a (?:little|bit|few)\s+)?(?:extra|more)\b.*$/i, '').replace(/\s+(?:to|for)\s+(?:serve|serving|garnish|top|topping|finish|drizzle|drizzling|frying|cooking|the (?:pan|top))\b.*$/i, '');
+  // "butterbeans or use cannellini beans": buy the first, keep the swap for the notes
+  const or = s.match(/^(.*?[a-z]{3,}.*?),?\s+(?:or|alternatively)\s+(.+)$/i);
+  if (or) {
+    swap = or[2].replace(/^(?:you can |just )?(?:use|try|sub(?:stitute)?(?: (?:with|for))?|swap(?: (?:with|for))?)\s+/i, '').replace(/[)\s.!]+$/, '');
+    const a = or[1].trim(), last = swap.split(' ').pop();
+    const describes = /^(?:red|green|yellow|orange|white|brown|black|fresh|dried|single|double|whole|semi[- ]skimmed|skimmed|plain|light|dark|smoked|unsmoked|sweet|salted|unsalted|olive|sunflower|vegetable|veg|rapeseed|frozen|tinned)$/i.test(a) || (/^(?:chicken|beef|lamb|pork|turkey|fish)$/i.test(a) && /^(?:stock|mince|thighs?|breasts?|sausages?|steaks?)$/i.test(last));
+    s = describes && swap.includes(' ') ? a + ' ' + last : a;
+  }
   let name = ukName(s);
   if (!name || !/[a-z]{2}/i.test(name) || name.length > 90) return null;
   // Garlic cloves: 3 "clove" of garlic
@@ -3230,7 +3246,7 @@ function parseIngredient(text, listGuess) {
     else if (/seeds?|chilli oil|flakes|sauce|oil$/i.test(name)) unit = 'tbsp';
   }
   if (optional) name += ', optional';
-  return { qty, unit, name, guess };
+  return { qty, unit, name, guess, swap };
 }
 
 // A line can hold several: "1 tbsp soy sauce, 1 tsp fish sauce" or "0.5 tsp each paprika, cumin & salt"
@@ -3239,6 +3255,15 @@ function splitIngredientLine(line) {
   let list = false;
   if (SERVE_HEAD.test(s)) { s = s.replace(SERVE_HEAD, ''); list = true; }
   const out = [];
+  // Chat after the ingredient ("240g butterbeans. You want nice high quality ones…") is dropped; a second ingredient isn't
+  const sents = s.replace(/\b(approx|tbsp|tsp|oz|lb|fl)\.\s/gi, '$1 ').split(/(?<=[a-z)][.!?])\s+(?=[A-Z(\d])/);
+  if (sents.length > 1) { s = sents.shift().replace(/[.!?]+$/, ''); sents.filter(x => /^\d/.test(x) && x.split(' ').length <= 9).forEach(x => { s += ', ' + x.replace(/[.!?]+$/, ''); }); }
+  // Everything on one line: "2 eggs, 60g parmesan, handful of spinach, salt"
+  const commas = s.split(/\s*,\s*/);
+  if (commas.length >= 4 && commas.filter(x => /^(?:\d|an? |handful|pinch|bunch)/i.test(x)).length >= 2) {
+    const res = []; commas.forEach((x, i) => { if (i && PREP_SEG.test(x) || /^(?:optional|boneless|skinless)/i.test(x)) res[res.length - 1] += ', ' + x; else res.push(x); });
+    if (res.length >= 3 && !/\beach\b/i.test(s)) return res.flatMap(x => /\beach\b/i.test(x) ? splitIngredientLine(x) : /^(?:and\s+)?salt\s*(?:&|and)\s*(?:black )?pepper/i.test(x) ? ['salt', 'black pepper'] : [x.replace(/^and\s+/i, '')]);
+  }
   s.split(/\s*(?:,\s|;|\s\+|\s&|\sand)\s*(?=(?:\d|half an? ))/i).forEach(part => {
     const each = part.match(new RegExp('^(' + NUM + '(?:\\s*-\\s*' + NUM + ')?\\s*(?:' + UNIT_RE + ')?)\\s+each(?:\\s+of)?:?\\s+(.+)$', 'i')) ||
       (p => p && [p[0], p[2], p[1]])(part.match(new RegExp('^(.+?)\\s*[-,(]?\\s*(' + NUM + '\\s*(?:' + UNIT_RE + '))\\s+each\\)?$', 'i')));
@@ -3310,12 +3335,27 @@ function parseRecipeText(raw) {
   const link = linkM ? cleanLink(linkM[0]) : '';
   const lines = cleanLines(String(raw).replace(/https?:\/\/[^\s)]+/g, ''));
   const plain = l => l.replace(EMOJI_RE, '').replace(/^[\s*_~-]+|[\s*_~:.-]+$/g, '').trim();
+  // "Ingredients: 2 eggs, 60g parmesan" on one line becomes a heading and a list
+  for (let i = 0; i < lines.length; i++) {
+    const m = lines[i].match(/^\W*(ingredients?|you(?:(?:'|’)?ll| will) need|method|instructions?|directions?)\s*[:\-–]\s*(.{12,})$/i);
+    if (m) lines.splice(i, 1, m[1], m[2]);
+  }
   const start = lines.findIndex(l => l && ING_HEAD.test(plain(l)));
   let end = lines.findIndex((l, i) => i > start && l && METHOD_HEAD.test(plain(l)));
   const isStep = l => /^(?:step\s*)?\d{1,2}\s*[.):]\s+[A-Z]/.test(l) && l.length > 30;
   if (end < 0) end = lines.findIndex((l, i) => i > start && isStep(l));
+  const bare = l => l.replace(BULLET, '').replace(EMOJI_RE, '').trim();
+  const backQty = l => new RegExp('^[a-z][a-z\\s\'’-]{2,40}?\\s*(?:[-–—:=]|\\(|\\bx)\\s*' + NUM + '\\s*(?:' + UNIT_RE + ')?\\s*\\)?$', 'i').test(bare(l));
+  const hasQty = l => (new RegExp('^' + NUM + '\\s*(?:-|x|to|[a-z(/])', 'i').test(bare(l)) || backQty(l)) && !isStep(l) && !NOISE.test(bare(l));
+  if (end < 0) {
+    let seen = 0;
+    end = lines.findIndex((l, i) => {
+      if (i <= start || !l) return false;
+      if (hasQty(l)) { seen++; return false; }
+      return seen >= (start >= 0 ? 1 : 2) && !BULLET.test(l) && COOK_START.test(bare(l)) && bare(l).split(' ').length >= 5;
+    });
+  }
   const stop = end < 0 ? lines.length : end;
-  const hasQty = l => new RegExp('^' + NUM + '\\s*(?:-|x|to|[a-z(/])', 'i').test(l.replace(BULLET, '').trim()) && !isStep(l);
   let block;
   if (start >= 0) block = lines.slice(start + 1, stop);
   else {
@@ -3324,9 +3364,9 @@ function parseRecipeText(raw) {
     if (first > 0 && BULLET.test(lines[first - 1] || '')) block.unshift(lines[first - 1]);
   }
   const bulleted = block.filter(l => BULLET.test(l)).length >= 3;
-  const items = [];
+  const items = [], swaps = [], unread = [];
   block.forEach((l, i) => {
-    if (!l || /^#/.test(l)) return;
+    if (!l || /^#/.test(l) || NOISE.test(bare(l))) return;
     const p = plain(l);
     const serve = SERVE_HEAD.test(l.replace(BULLET, ''));
     if (!serve && !hasQty(l)) {
@@ -3336,19 +3376,20 @@ function parseRecipeText(raw) {
       // "Chicken" above "2 chicken breasts" is a heading, not something to buy
       const words = p.toLowerCase();
       if (!isBullet && p.split(' ').length <= 3 && block.slice(i + 1).some(x => x && hasQty(x) && x.toLowerCase().includes(words))) return;
-      if (p.length > 60 || /[.!?]\s*$/.test(l) && p.split(' ').length > 6) return;
+      if (p.length > 60 || (p.split(' ').length > 7 && !p.includes(',')) || /[.!?]\s*$/.test(l) && p.split(' ').length > 6) return;
     }
     splitIngredientLine(l).forEach(part => {
       const noQty = !new RegExp('^\\s*(?:' + NUM + '|a |an |one |half |juice )', 'i').test(part);
       const ing = parseIngredient(part);
-      if (ing) items.push(Object.assign(ing, { none: noQty }));
+      if (ing) { items.push(Object.assign(ing, { none: noQty })); if (ing.swap && ing.swap.length < 70) swaps.push(ing.swap + ' instead of ' + ing.name.toLowerCase()); }
+      else if (/[a-z]{3}/i.test(part)) unread.push(part.trim());
     });
   });
   const ingredients = mergeIngredients(items).map(it => {
-    const bare = it.name.split(',')[0];
-    let g = guessIngredient(bare);
-    if (!g.known && /^ground (?!almond)|powder$|seeds$/i.test(bare) && !/baking|custard|cocoa|milk/i.test(bare)) g = { aisle: 'Herbs & Spices' };
-    else if (!g.aisle && /marinade|paste|sauce|seasoning base|flavou?r base/i.test(bare)) g = { aisle: 'Cupboard Staples' };
+    const nm = it.name.split(',')[0];
+    let g = guessIngredient(nm);
+    if (!g.known && /^ground (?!almond)|powder$|seeds$/i.test(nm) && !/baking|custard|cocoa|milk|protein/i.test(nm)) g = { aisle: 'Herbs & Spices' };
+    else if (!g.aisle && /marinade|paste|sauce|seasoning base|flavou?r base/i.test(nm)) g = { aisle: 'Cupboard Staples' };
     return { qty: tidyNum(it.qty), unit: it.unit, name: it.name.charAt(0).toLowerCase() === it.name.charAt(0) || /^[A-Z]{2}/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1), aisle: g.aisle || 'Other', guess: !!it.guess };
   });
   const method = end < 0 ? '' : lines.slice(METHOD_HEAD.test(plain(lines[end])) ? end + 1 : end).filter(l => l && !/^#/.test(l) && !/^(save|follow|comment|tag|would you)\b/i.test(l) && !/^\d{1,2} (january|february|march|april|may|june|july|august|september|october|november|december)$/i.test(l)).join('\n').replace(EMOJI_RE, '').replace(/\n(?=[a-z])/g, ' ').replace(/(\d{3})\s*°?\s*F\b/g, (m, f) => Math.round((f - 32) * 5 / 9) + '°C').trim();
@@ -3357,7 +3398,11 @@ function parseRecipeText(raw) {
   const headEnd = start >= 0 ? start : lines.findIndex(l => hasQty(l));
   // A line that tags another account is usually a sponsor sentence, not the dish
   const tagged = new Set(String(raw).split('\n').filter(l => /@\w/.test(l)).map(l => normaliseText(l).replace(/@[\w.]+/g, '').trim()));
-  let name = findTitle(lines.slice(0, headEnd < 0 ? Math.min(lines.length, 6) : headEnd).filter(l => !tagged.has(l)));
+  // Instagram puts the username in front of the caption's first line
+  const liked = lines.findIndex(l => /\bliked by\b/i.test(l));
+  const deUser = (l, i) => ((liked >= 0 && i === lines.findIndex((x, j) => j > liked && x)) || /^[a-z\d]*[._][a-z\d._]+ \S+ \S/.test(l) || /^[a-z\d]{15,} \S+ \S/.test(l)) ? l.replace(/^\S+\s+/, '') : l;
+  const top = lines.map(deUser).map(l => NOISE.test(l) ? '' : l);
+  let name = findTitle(top.slice(liked >= 0 ? liked + 1 : 0, headEnd < 0 ? Math.min(lines.length, 6) : headEnd).filter(l => !tagged.has(l)));
   let nameGuess = false;
   if (!name) {
     // No title in shot: a hashtag like #CoconutCurry is the next best thing
@@ -3375,7 +3420,7 @@ function parseRecipeText(raw) {
   const tags = [];
   if (/slow[- ]?cooker|crock[- ]?pot/.test(hay)) tags.push('slow_cooker');
   if (t.time && !t.guess && t.time < 30 && !tags.length) tags.push('quick');
-  return { name, nameGuess, time: t.time, timeGuess: t.guess, serves: sv ? +sv[1] : null, ingredients, tags, meal_type, method, link };
+  return { name, nameGuess, time: t.time, timeGuess: t.guess, serves: sv ? +sv[1] : null, ingredients, tags, meal_type, method: [method, swaps.length ? 'Swaps: ' + swaps.join('; ') : ''].filter(Boolean).join('\n'), link, unread };
 }
 
 // ── Links are kept as the last line of the notes, so nothing in the database has to change ──
@@ -3444,6 +3489,7 @@ function importText(text) {
   importServes = r.serves;
   const n = r.ingredients.length, g = r.ingredients.filter(i => i.guess).length;
   importStatus(`Found ${n} ingredient${n === 1 ? '' : 's'}.` + (g ? ` ${g} amount${g === 1 ? ' is a guess' : 's are guesses'}, marked in amber.` : '') + (r.name ? (r.nameGuess ? ' The name is a guess too.' : '') : ' Add a name.') + ' Check it, then save.');
+  if (r.unread.length) document.getElementById('scrapeStatus').textContent += ` I couldn\u2019t read: \u201c${r.unread.join('\u201d, \u201c')}\u201d. Add ${r.unread.length === 1 ? 'it' : 'them'} by hand.`;
   const sc = document.getElementById('scaleRow');
   sc.style.display = r.serves && r.serves > 2 ? 'flex' : 'none';
   document.getElementById('scaleText').textContent = `Written for ${r.serves}`;
@@ -3564,7 +3610,7 @@ const AISLE_RULES = [
   ['Frozen', /\bfrozen\b|fish fingers|oven chips|ice cream|petit pois|hash browns|yorkshire pudding/],
   ['Fruit & Veg', /green beans|runner beans|broad beans|tenderstem|spring onion|cherry tomato|corn on the cob|baby potato|new potato|sweet potato/],
   ['Herbs & Spices', /paprika|cumin|oregano|thyme|rosemary|basil|parsley|coriander|chilli flakes|chilli powder|cayenne|cinnamon|turmeric|garam masala|curry powder|seasoning|spice|bay lea|mixed herbs|italian herbs|nutmeg|garlic paste|ginger paste|garlic granules|garlic powder|onion powder|onion granules|black pepper|white pepper|peppercorn|sea salt|\bsalt\b|herbes|za.atar|sumac|five spice|cajun|jerk/],
-  ['Cupboard Staples', /\b(stock|stock cubes?|bouillon|gravy|sauce|ketchup|mayo|mayonnaise|vinegar|oil|tins?|tinned|canned|passata|chopped tomatoes|tomato puree|tomato purée|tomato paste|pur[eé]e|pasta|spaghetti|penne|rigatoni|fusilli|linguine|tagliatelle|bucatini|macaroni|lasagne sheets|orzo|noodles|rice|couscous|cous cous|lentils|beans|chickpeas|flour|sugar|honey|syrup|paste|jar|pesto|crisps|cereal|oats|coconut milk|tortilla chips|nachos|wraps?|tortillas?|taco shells|breadcrumbs|panko|croutons|stuffing|cornflour)\b/],
+  ['Cupboard Staples', /\b(stock|stock cubes?|bouillon|gravy|sauce|ketchup|mayo|mayonnaise|vinegar|oil|tins?|tinned|canned|passata|chopped tomatoes|tomato puree|tomato purée|tomato paste|pur[eé]e|pasta|spaghetti|penne|rigatoni|fusilli|linguine|tagliatelle|bucatini|macaroni|lasagne sheets|orzo|noodles|rice|couscous|cous cous|lentils|beans|butter ?beans|chickpeas|flour|sugar|honey|syrup|paste|jar|pesto|crisps|cereal|oats|coconut milk|tortilla chips|nachos|wraps?|tortillas?|taco shells|breadcrumbs|panko|croutons|stuffing|cornflour)\b/],
   ['Meat & Fish', /chicken|beef|pork|lamb|mince|sausage|bacon|chorizo|\bham\b|turkey|steak|salmon|\bcod\b|haddock|prawn|\bfish\b|meatball|gammon|duck|goujon|pancetta|salami|pepperoni|quorn|nduja|’nduja/],
   ['Dairy', /\bmilk\b|cheese|cheddar|mozzarella|parmesan|halloumi|feta|cream|cr[eè]me fra[iî]che|yoghurt|yogurt|butter|\beggs?\b|ricotta|mascarpone|paneer|burrata|stracciatella/],
   ['Fridge', /hummus|houmous|coleslaw|fresh pasta|gnocchi|\bdips?\b|tzatziki|guacamole|salsa/],
