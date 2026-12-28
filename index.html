@@ -916,6 +916,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
+const APP_VERSION = '3.1';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -3022,7 +3023,7 @@ function renderMore() {
     <div class="list">
       <button class="set-row" style="color:var(--danger)" onclick="doLogout()">${ic('out', 'var(--field)', 'var(--danger)')}Sign out</button>
     </div>
-    <div class="footer-note">Meal Planner 3.0${dbAvailable ? '' : ' · offline'}</div>`;
+    <div class="footer-note">Version ${APP_VERSION}${dbAvailable ? '' : ' · offline'}</div>`;
 }
 function setSetting(k, v) {
   settings[k] = v;
@@ -3334,6 +3335,12 @@ function parseRecipeText(raw) {
   const linkM = String(raw).match(/https?:\/\/[^\s)]+/);
   const link = linkM ? cleanLink(linkM[0]) : '';
   const lines = cleanLines(String(raw).replace(/https?:\/\/[^\s)]+/g, ''));
+  // The post date ends the caption: anything after it belongs to the next post in the feed
+  const MONTH = '(?:january|february|march|april|may|june|july|august|september|october|november|december)';
+  const dateLine = new RegExp('^(?:\\d{1,2} ' + MONTH + '(?:,? \\d{4})?|' + MONTH + ' \\d{1,2}(?:,? \\d{4})?|(?:\\d+|an?) (?:second|minute|hour|day|week)s? ago|edited)\\b\\W*(?:[•·.-]\\s*)?(?:see translation)?\\W*$', 'i');
+  const firstAmount = lines.findIndex(l => new RegExp('^' + NUM + '\\s*[a-z]', 'i').test(l.replace(BULLET, '').trim()) && !dateLine.test(l.trim()) && !NOISE.test(l.trim()));
+  const posted = lines.findIndex((l, i) => i > firstAmount && dateLine.test(l.trim()));
+  if (firstAmount >= 0 && posted > 0) lines.length = posted;
   const plain = l => l.replace(EMOJI_RE, '').replace(/^[\s*_~-]+|[\s*_~:.-]+$/g, '').trim();
   // "Ingredients: 2 eggs, 60g parmesan" on one line becomes a heading and a list
   for (let i = 0; i < lines.length; i++) {
@@ -4580,6 +4587,23 @@ window.addEventListener('focus', () => setTimeout(asdaOnReturn, 150));
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(e => console.log('SW registration failed:', e));
 }
+
+// Updates: ask GitHub which version is live, and move to it straight away if this one is older
+let updateReady = false;
+async function checkForUpdate(starting) {
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const live = (await r.json()).version;
+    if (!live || live === APP_VERSION) return;
+    const tried = sessionStorage.getItem('mp_update_tried') === live;
+    const busy = document.querySelector('.modal-overlay.open') || document.getElementById('cookView').classList.contains('open');
+    if (!tried && !busy) { sessionStorage.setItem('mp_update_tried', live); location.reload(); return; }
+    if (!updateReady) { updateReady = true; showToast('A new version is ready', 'Update', () => { sessionStorage.setItem('mp_update_tried', live); location.reload(); }); setTimeout(() => { updateReady = false; }, 60000); }
+  } catch (e) {}
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
 
 // STARTUP — check for existing session
 (async () => {

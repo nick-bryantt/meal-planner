@@ -1,4 +1,4 @@
-const CACHE_NAME = 'meal-planner-v3';
+const CACHE_NAME = 'meal-planner-v4';
 const ASSETS = [
   '/meal-planner/',
   '/meal-planner/index.html',
@@ -40,16 +40,20 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  // Version check — always straight from the network
+  if (url.pathname.endsWith('/version.json')) return;
+
   // HTML files — network first (so updates show immediately)
   if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/')) {
     event.respondWith(
-      fetch(event.request).then(response => {
+      // no-store: the browser otherwise keeps a copy for 10 minutes and shows the old app
+      fetch(event.request.url, { cache: 'no-store', credentials: 'same-origin' }).then(response => {
         if (response && response.status === 200) {
           const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then(cache => cache.put('/meal-planner/', clone));
         }
         return response;
-      }).catch(() => caches.match(event.request))
+      }).catch(() => caches.match('/meal-planner/'))
     );
     return;
   }
