@@ -193,7 +193,8 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .kid-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
 .kid-card { background:var(--card); border:1px solid var(--ring); border-radius:16px; padding:10px 12px; min-height:64px; text-align:left; display:flex; flex-direction:column; gap:2px; width:100%; }
 .kid-card .n { font-size:14px; font-weight:700; line-height:18px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.kid-card .s { font-size:12px; color:var(--muted); }
+.kid-card .n { overflow-wrap:anywhere; hyphens:auto; }
+.kid-card .s { font-size:12px; color:var(--muted); margin-top:auto; }
 
 /* ═══ Sheets ═══ */
 .modal-overlay { display:none; position:fixed; inset:0; background:var(--dim); z-index:200; align-items:flex-end; justify-content:center; }
@@ -940,7 +941,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.5';
+const APP_VERSION = '3.6';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -2120,9 +2121,9 @@ function renderTonight() {
 
   const kids = toddlerSlots.map(byId).filter(Boolean);
   if (kids.length) {
-    html += `<button class="row-card" onclick="showScreen('plan');switchWeekView('this')">
-      <div style="min-width:0"><div class="small">For the little one this week</div><div class="big" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${kids.map(k => esc(k.name)).join(' · ')}</div></div>
-      ${icon('right', 18)}</button>`;
+    html += `<div class="section-head"><h2>For the little one</h2><button class="link" onclick="showScreen('plan');switchWeekView('this')">Change</button></div>
+      <div class="kid-grid" style="grid-template-columns:repeat(${Math.min(kids.length, 3)}, minmax(0,1fr))">${kids.map(k =>
+        `<button class="kid-card" onclick="openCook('${k.id}',{})"><span class="n">${esc(k.name)}</span><span class="s">${k.prep_time ? k.prep_time + ' min' : ''}</span></button>`).join('')}</div>`;
   }
 
   const which = tk ? 'this' : 'next';
@@ -2680,7 +2681,7 @@ function renderFreezeCard() {
     const label = (shopScope === 'both' && w === 'next' ? 'Next week, ' : '') + item.name;
     lines.push(`<div><strong>${esc(label.charAt(0).toUpperCase() + label.slice(1))}:</strong> ${keep ? 'keep ' + esc(keep) + ', ' : ''}freeze ${esc(frz)}</div>`);
   }));
-  el.innerHTML = lines.length ? `<div class="freeze-card"><div class="h">${icon('snow', 18)}Freeze when it arrives</div>${lines.join('')}</div>` : '';
+  el.innerHTML = lines.length ? `<div class="freeze-card"><div class="h">${icon('snow', 18)}Freeze when it arrives</div><div>Cooking it by ${WEEKDAY_NAMES[(settings.deliveryDay + settings.fridgeDays) % 7]}? Keep it in the fridge. Freeze the rest the day it arrives. If a use-by date is earlier than the meal, freeze that too.</div>${lines.join('')}</div>` : '';
 }
 
 function renderLowRow() {
@@ -3059,7 +3060,7 @@ function renderMore() {
       <label class="set-row">Shopping arrives on<select aria-label="Shopping arrives on" onchange="setSetting('deliveryDay',parseInt(this.value))">${dayOpts}</select></label>
       <label class="set-row">Keep meat in the fridge for<select aria-label="Keep meat in the fridge for" onchange="setSetting('fridgeDays',parseInt(this.value))">${fridgeOpts}</select></label>
     </div>
-    <div style="font-size:13px;color:var(--muted);padding:8px 4px 0;line-height:1.45">Meat used later than this goes on the "Freeze when it arrives" card, and you get a reminder the night before to move it to the fridge.</div>
+    <div style="font-size:13px;color:var(--muted);padding:8px 4px 0;line-height:1.45">Meat used later than this goes on the "Freeze when it arrives" card, and you get a reminder the night before to move it to the fridge. Always go by the use-by date if it\u2019s sooner.</div>
     <div class="group-title">Appearance</div>
     <div class="segmented" role="group" aria-label="Appearance">
       ${['system', 'light', 'dark'].map(p => `<button class="${pref === p ? 'active' : ''}" aria-pressed="${pref === p}" onclick="setAppearance('${p}')">${p === 'system' ? 'Match phone' : p === 'light' ? 'Light' : 'Dark'}</button>`).join('')}
