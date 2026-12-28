@@ -330,7 +330,10 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .day-row .act.left-on { color:var(--good-ink); }
 
 /* ═══ Cooking view ═══ */
-.cook { display:none; position:fixed; inset:0; z-index:150; background:var(--bg); overflow-y:auto; }
+.cook { display:none; position:fixed; inset:0; z-index:150; background:var(--bg); overflow:hidden; }
+.cook-scroll { position:absolute; inset:0; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+.cook.dragging { box-shadow:-12px 0 40px rgba(0,0,0,.28); }
+.modal-overlay.dragging .asda-confirm { visibility:hidden; }
 .cook.open { display:block; animation:fadeIn .15s ease; }
 .cook-hero { background:var(--hero); color:var(--hero-text); padding:calc(var(--safe-top) + 12px) 16px 22px; border-radius:0 0 32px 32px; display:flex; flex-direction:column; gap:14px; }
 .cook-hero .bar { display:flex; justify-content:space-between; align-items:center; }
@@ -346,7 +349,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .ing-row.got .nm { text-decoration:line-through; color:var(--muted); }
 .ing-row.got .qt { color:var(--muted); }
 .notes-box { padding:14px 16px; font-size:14px; line-height:1.55; white-space:pre-wrap; color:var(--text); }
-.cook-foot { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--safe-bottom) + 12px); width:calc(100% - 32px); max-width:560px; background:var(--card); border:1px solid var(--tab-ring); box-shadow:var(--tab-shadow); border-radius:28px; padding:10px 10px 10px 18px; display:flex; align-items:center; gap:12px; z-index:151; }
+.cook-foot { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(var(--safe-bottom) + 12px); width:calc(100% - 32px); max-width:560px; background:var(--card); border:1px solid var(--tab-ring); box-shadow:var(--tab-shadow); border-radius:28px; padding:10px 10px 10px 18px; display:flex; align-items:center; gap:12px; z-index:151; }
 .cook-foot .q { font-size:12px; font-weight:600; color:var(--muted); }
 .stars { display:flex; }
 .stars button { width:34px; height:36px; border:none; background:transparent; padding:0; font-size:26px; line-height:36px; color:var(--star-off); }
@@ -684,8 +687,10 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 
   <!-- COOKING / RECIPE VIEW -->
   <div class="cook" id="cookView" role="dialog" aria-modal="true" aria-label="Recipe">
-    <div class="cook-hero" id="cookHero"></div>
-    <div class="cook-body" id="cookBody"></div>
+    <div class="cook-scroll" id="cookScroll">
+      <div class="cook-hero" id="cookHero"></div>
+      <div class="cook-body" id="cookBody"></div>
+    </div>
     <div class="cook-foot" id="cookFoot"></div>
   </div>
 
@@ -853,7 +858,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
       </div>
       <div class="editor-foot">
         <button class="btn-primary" id="saveRecipeBtn" onclick="saveRecipe()" style="flex:1;height:52px;">Save recipe</button>
-        <button class="btn-outline" onclick="closeRecipeModal()" style="height:52px;">Cancel</button>
+        <button class="btn-outline" onclick="requestCloseEditor()" style="height:52px;">Cancel</button>
       </div>
     </div>
   </div>
@@ -930,7 +935,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.3';
+const APP_VERSION = '3.4';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -2874,7 +2879,7 @@ function openCook(id, ctx) {
   cookCtx = Object.assign({ id, got: new Set(), stars: 0 }, ctx || {});
   renderCook();
   document.getElementById('cookView').classList.add('open');
-  document.getElementById('cookView').scrollTop = 0;
+  document.getElementById('cookScroll').scrollTop = 0;
   document.body.style.overflow = 'hidden';
   if (keepAwake) requestWake();
 }
@@ -3650,6 +3655,7 @@ function openRecipeModal(recipe = null) {
   resetImport(recipe);
 
   document.getElementById('recipeModal').classList.add('open');
+  editorSnap = editorState();
 }
 
 function closeRecipeModal() {
@@ -4348,6 +4354,129 @@ document.getElementById('staplesModal').addEventListener('click', (e) => {
     document.getElementById('staplesModal').classList.remove('open');
   }
 });
+
+// ═══════════════════════════════════════
+// GESTURES: swipe from the left edge to go back, pull a sheet down to close it
+// ═══════════════════════════════════════
+// Has anything in the recipe form changed since it was opened?
+let editorSnap = '';
+function editorState() {
+  const v = id => document.getElementById(id).value.trim();
+  const sel = q => [...document.querySelectorAll(q + ' .tag-option.selected')].map(t => t.dataset.tag).join();
+  const rows = [...document.querySelectorAll('#rIngredients .ing-form-row')].map(r => [...r.querySelectorAll('input,select')].map(i => i.value.trim()));
+  return JSON.stringify([v('rName'), v('rTime'), v('rLink'), v('rNotes'), v('pasteText'), v('scrapeUrl'), sel('#rTags'), sel('#rMealType'), rows.filter(r => r[2])]);
+}
+function editorDirty() { return editorState() !== editorSnap; }
+function requestCloseEditor() {
+  if (document.getElementById('saveRecipeBtn').disabled) return false; // still saving
+  if (editorDirty() && !confirm('Discard your changes to this recipe?')) return false;
+  closeRecipeModal();
+  return true;
+}
+function requestCloseAsda() {
+  const typed = [...document.querySelectorAll('#asdaEditor input')].some(i => i.value !== i.defaultValue);
+  if (typed && !confirm('Close without saving this product?')) return false;
+  closeAsdaShop();
+  return true;
+}
+const SHEET_CLOSE = { recipeModal: requestCloseEditor, asdaModal: requestCloseAsda, staplesModal: closeStaplesModal, themesModal: closeThemesModal, pickModal: closePickModal };
+function mustAsk(id) {
+  if (id === 'recipeModal') return editorDirty() || document.getElementById('saveRecipeBtn').disabled;
+  return id === 'asdaModal' && [...document.querySelectorAll('#asdaEditor input')].some(i => i.value !== i.defaultValue);
+}
+
+(() => {
+  const EDGE = 28;
+  let g = null;
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const openSheets = () => [...document.querySelectorAll('.modal-overlay.open')];
+
+  // Every scrolling area between the finger and the sheet must be at its top, or the pull is just a scroll
+  function atTop(el, root) {
+    for (let n = el; n; n = n.parentElement) {
+      if (n.scrollTop > 0 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return false;
+      if (n === root) break;
+    }
+    return true;
+  }
+  function move(el, axis, d) { el.style.transform = axis === 'x' ? `translateX(${d}px)` : `translateY(${d}px)`; }
+  function reset(o) {
+    o.el.style.transition = o.el.style.transform = o.el.style.animation = '';
+    if (o.overlay) { o.overlay.style.transition = o.overlay.style.backgroundColor = ''; o.overlay.classList.remove('dragging'); }
+    o.el.classList.remove('dragging');
+  }
+  function settle(o, to, done) {
+    const ms = calm ? 0 : 220;
+    o.el.style.transition = `transform ${ms}ms cubic-bezier(.2,.8,.2,1)`;
+    move(o.el, o.axis, to);
+    settling = true;
+    setTimeout(() => { settling = false; done(); }, ms + 20);
+  }
+  let settling = false;
+
+  document.addEventListener('touchstart', e => {
+    if (g && g.active) { const o = g; g = null; settle(o, 0, () => reset(o)); return; } // a second finger cancels
+    g = null;
+    if (settling || e.touches.length !== 1) return;
+    const t = e.touches[0], sheets = openSheets(), overlay = sheets[sheets.length - 1];
+    const cook = document.getElementById('cookView');
+    const base = { x: t.clientX, y: t.clientY, t: e.timeStamp, lx: t.clientX, ly: t.clientY, lt: e.timeStamp, v: 0, active: false };
+    if (overlay) {
+      const el = overlay.querySelector('.modal');
+      if (!el || !el.contains(e.target)) return;
+      const grab = t.clientY - el.getBoundingClientRect().top <= 30 || !!e.target.closest('.asda-head');
+      const wide = el.getBoundingClientRect().width > innerWidth - 4;
+      g = Object.assign(base, { overlay, el, id: overlay.id, down: grab || atTop(e.target, el), edge: t.clientX <= EDGE && wide && (overlay.id === 'recipeModal' || overlay.id === 'asdaModal') });
+      if (!g.down && !g.edge) g = null;
+    } else if (cook.classList.contains('open') && t.clientX <= EDGE) {
+      g = Object.assign(base, { el: cook, id: 'cookView', down: false, edge: true });
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchmove', e => {
+    if (!g) return;
+    const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (!g.active) {
+      if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      if (g.edge && dx > 0 && dx > Math.abs(dy) * 1.2) g.axis = 'x';
+      else if (g.down && dy > 0 && dy > Math.abs(dx) * 1.2) g.axis = 'y';
+      else { g = null; return; }
+      if (!e.cancelable) { g = null; return; } // the page is already scrolling
+      g.active = true;
+      if (document.activeElement && g.el.contains(document.activeElement)) document.activeElement.blur();
+      g.el.style.animation = 'none';
+      g.el.style.transition = 'none';
+      g.el.classList.add('dragging');
+      if (g.overlay) { g.overlay.classList.add('dragging'); g.overlay.style.transition = 'none'; }
+    }
+    if (e.cancelable) e.preventDefault();
+    const now = g.axis === 'x' ? t.clientX : t.clientY, last = g.axis === 'x' ? g.lx : g.ly;
+    const dt = Math.max(1, e.timeStamp - g.lt);
+    g.v = 0.6 * ((now - last) / dt) + 0.4 * g.v;
+    g.lx = t.clientX; g.ly = t.clientY; g.lt = e.timeStamp;
+    g.d = Math.max(0, g.axis === 'x' ? dx : dy);
+    move(g.el, g.axis, g.d);
+  }, { passive: false });
+
+  function end(e, cancelled) {
+    if (!g) return;
+    const o = g; g = null;
+    if (!o.active) return;
+    const size = o.axis === 'x' ? innerWidth : o.el.offsetHeight;
+    const v = e.timeStamp - o.lt > 90 ? 0 : o.v; // paused before letting go
+    const go = !cancelled && v > -0.2 && (o.d > Math.min(size * 0.35, 170) || (v > 0.45 && o.d > 24));
+    if (!go) return settle(o, 0, () => reset(o));
+    if (o.overlay && mustAsk(o.id)) return settle(o, 0, () => { reset(o); SHEET_CLOSE[o.id](); });
+    settle(o, size + 20, () => {
+      if (o.id === 'cookView') closeCook();
+      else if (SHEET_CLOSE[o.id]) SHEET_CLOSE[o.id]();
+      else closeSheet(o.id);
+      reset(o);
+    });
+  }
+  document.addEventListener('touchend', e => end(e, false), { passive: true });
+  document.addEventListener('touchcancel', e => end(e, true), { passive: true });
+})();
 
 // ═══════════════════════════════════════
 // SHOP AT ASDA
