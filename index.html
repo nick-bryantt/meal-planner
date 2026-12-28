@@ -254,7 +254,11 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .shop-item-qty.editable { text-decoration:underline dotted; text-underline-offset:3px; }
 .shop-item-source { display:none; }
 .shop-item.checked-off .shop-item-name { text-decoration:line-through; color:var(--muted); }
-.shop-item.checked-off .shop-item-qty { color:var(--muted); }
+.shop-item.checked-off .shop-item-qty { color:var(--muted); font-weight:500; }
+.shop-item.checked-off .check, .shop-item.checked-off .manual-badge { opacity:.6; }
+.aisle-count { margin-left:auto; font-weight:600; letter-spacing:0; text-transform:none; font-variant-numeric:tabular-nums; }
+.aisle-title.all-done { opacity:.6; }
+.hide-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:0 4px; margin-bottom:6px; font-size:15px; font-weight:600; }
 .manual-badge { font-size:11px; font-weight:700; color:var(--muted); background:var(--field); border-radius:6px; padding:1px 6px; margin-left:4px; }
 .shop-item.merge-mode { cursor:copy; }
 .shop-item.merge-selected { background:var(--accent-tint); }
@@ -926,7 +930,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.3';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -2547,10 +2551,35 @@ function pickRecipe(recipeId) {
 // ═══════════════════════════════════════
 // SHOP
 // ═══════════════════════════════════════
+// Ticked items stay in place, crossed out. "Hide ticked" shortens the list when you want it (remembered on this device)
+let hideTicked = (() => { try { return localStorage.getItem('mp_hide_ticked') === '1'; } catch (e) { return false; } })();
+function toggleHideTicked() {
+  hideTicked = !hideTicked;
+  try { localStorage.setItem('mp_hide_ticked', hideTicked ? '1' : '0'); } catch (e) {}
+  renderShopList();
+  if (document.getElementById('asdaModal').classList.contains('open')) renderAsdaShop();
+}
+// "Clear the whole list" removes items from view; ticking only crosses them out
+function isCleared(i) { return i.checked && (shopChecked[i.checkKey] === 'cleared' || shopChecked[mergeKey(i.name)] === 'cleared'); }
+function visibleShopItems() { return collectShopItems().filter(i => !isCleared(i)); }
+function aisleOf(i) { return SHOP_AISLES.some(a => a[0] === i.aisle) ? i.aisle : 'Other'; }
+function aisleHead(aisle, items) {
+  const done = items.filter(i => i.checked).length;
+  return `<div class="aisle-title ${done === items.length ? 'all-done' : ''}">${esc(aisle)}${done ? `<span class="aisle-count">${done} of ${items.length}</span>` : ''}</div>`;
+}
+function hideTickedRow(done) {
+  return done ? `<div class="hide-row"><span>Hide ticked (${done})</span><button class="switch" role="switch" aria-checked="${hideTicked}" aria-label="Hide ticked items" onclick="toggleHideTicked()"></button></div>` : '';
+}
+function setTicked(item, on) {
+  delete shopChecked[mergeKey(item.name)];
+  delete shopChecked[item.name.toLowerCase().trim()];
+  if (on) shopChecked[item.checkKey] = true; else delete shopChecked[item.checkKey];
+}
+
 function renderShopList() {
   const view = document.getElementById('shop-view');
   if (!view) return;
-  const shopItems = collectShopItems();
+  const shopItems = visibleShopItems();
   const unchecked = shopItems.filter(i => !i.checked);
   const checked = shopItems.filter(i => i.checked);
   document.getElementById('shopEyebrow').textContent = `${unchecked.length} to buy · ${checked.length} done`;
@@ -2560,16 +2589,15 @@ function renderShopList() {
     : 'Nothing left to buy';
 
   let html = '';
-  if (!shopItems.length) html += '<div class="empty-note">Plan some meals and their ingredients appear here.</div>';
+  if (!shopItems.length) html += `<div class="empty-note">${collectShopItems().length ? 'List cleared. Add top-up items above, or start a new shop from the menu.' : 'Plan some meals and their ingredients appear here.'}</div>`;
+  html += hideTickedRow(checked.length);
+  if (shopItems.length && !unchecked.length) html += '<div class="empty-note">Everything\u2019s ticked off.</div>';
   SHOP_AISLES.forEach(([aisle]) => {
-    const inAisle = unchecked.filter(i => (SHOP_AISLES.some(a => a[0] === i.aisle) ? i.aisle : 'Other') === aisle);
-    if (!inAisle.length) return;
-    html += `<div class="aisle-group"><div class="aisle-title">${esc(aisle)}</div><div class="aisle-list">${inAisle.map(i => renderShopItem(i, false)).join('')}</div></div>`;
+    const all = shopItems.filter(i => aisleOf(i) === aisle);
+    const show = hideTicked ? all.filter(i => !i.checked) : all;
+    if (!show.length) return;
+    html += `<div class="aisle-group">${aisleHead(aisle, all)}<div class="aisle-list">${show.map(i => renderShopItem(i, i.checked)).join('')}</div></div>`;
   });
-  if (checked.length) {
-    html += `<button class="expand-toggle" onclick="toggleExpand(this)"><span class="arrow">▼</span> In the basket (${checked.length})</button>
-      <div class="expand-content"><div class="done-list">${checked.map(i => renderShopItem(i, true)).join('')}</div></div>`;
-  }
   view.innerHTML = html;
   renderFreezeCard();
   renderLowRow();
@@ -2591,7 +2619,9 @@ function renderShopItem(item, isChecked) {
 }
 
 function toggleShopItem(key) {
-  shopChecked[key] = !shopChecked[key];
+  const item = collectShopItems().find(i => i.checkKey === key);
+  if (!item) return;
+  setTicked(item, !item.checked);
   saveState();
   renderShopList();
 }
@@ -2607,10 +2637,10 @@ function clearCheckedShop() {
 }
 
 function clearAllShop() {
-  if (!confirm('Clear the whole shopping list? Items you added yourself are removed, and everything from the plan is ticked off.')) return;
+  if (!confirm('Clear the whole shopping list? Items you added yourself are removed, and everything from the plan is cleared. "Start a new shop" brings the plan items back.')) return;
   manualItems = [];
   shopChecked = {};
-  collectShopItems().forEach(i => { shopChecked[i.checkKey] = true; });
+  collectShopItems().forEach(i => { shopChecked[i.checkKey] = 'cleared'; });
   saveState();
   renderShopList();
   showToast('List cleared. Add any top-up items');
@@ -4326,7 +4356,6 @@ document.getElementById('staplesModal').addEventListener('click', (e) => {
 let asdaItems = [];          // current list shown in the Asda view
 let asdaPending = null;      // checkKey of the item last opened at Asda, waiting for "Added?"
 let asdaEditing = null;      // checkKey of the item whose "Save as my usual" box is open
-let asdaShowDone = false;
 
 const WEIGHT_VOL = { g: ['w', 1], kg: ['w', 1000], ml: ['v', 1], l: ['v', 1000], litre: ['v', 1000], litres: ['v', 1000], ltr: ['v', 1000], cl: ['v', 10] };
 const COUNT_UNITS = new Set(['', 'each', 'x', 'tin', 'tins', 'can', 'cans', 'jar', 'jars', 'pack', 'packs', 'pot', 'pots', 'bag', 'bags', 'box', 'boxes', 'bunch', 'rasher', 'rashers', 'slice', 'slices', 'clove', 'cloves', 'head', 'bulb', 'fillet', 'fillets', 'portion', 'portions', 'piece', 'pieces', 'item', 'items', 'sheet', 'sheets', 'large', 'medium', 'small']);
@@ -4368,7 +4397,6 @@ function packsNeeded(item, prod) {
 function openAsdaShop() {
   asdaPending = null;
   asdaEditing = null;
-  asdaShowDone = false;
   renderAsdaShop();
   document.getElementById('asdaModal').classList.add('open');
 }
@@ -4381,7 +4409,7 @@ function closeAsdaShop() {
 }
 
 function renderAsdaShop() {
-  asdaItems = collectShopItems();
+  asdaItems = visibleShopItems();
   const total = asdaItems.length;
   const done = asdaItems.filter(i => i.checked).length;
   const scopeLabel = shopScope === 'next' ? 'next week' : shopScope === 'both' ? 'both weeks' : 'this week';
@@ -4395,22 +4423,13 @@ function renderAsdaShop() {
   if (!total) {
     html = '<div class="asda-empty">Plan some meals (or add items to the shopping list) and they\'ll appear here.</div>';
   } else {
-    const todo = asdaItems.filter(i => !i.checked);
-    if (!todo.length) html += '<div class="asda-empty">All done — head to your Asda basket to check out.</div>';
-    SHOP_AISLES.forEach(([aisle, icon]) => {
-      const inAisle = todo.filter(i => (SHOP_AISLES.some(a => a[0] === i.aisle) ? i.aisle : 'Other') === aisle);
-      if (!inAisle.length) return;
-      html += `<div class="asda-aisle"><div class="aisle-title"><span class="aisle-icon">${icon}</span>${aisle}</div>`;
-      inAisle.forEach(i => { html += renderAsdaItem(i); });
-      html += '</div>';
+    html += hideTickedRow(done);
+    if (done === total) html += '<div class="asda-empty">All done. Head to your Asda basket to check out.</div>';
+    SHOP_AISLES.forEach(([aisle]) => {
+      const all = asdaItems.filter(i => aisleOf(i) === aisle);
+      const show = hideTicked ? all.filter(i => !i.checked) : all;
+      if (show.length) html += `<div class="asda-aisle">${aisleHead(aisle, all)}${show.map(renderAsdaItem).join('')}</div>`;
     });
-    const doneItems = asdaItems.filter(i => i.checked);
-    if (doneItems.length) {
-      html += `<div class="asda-done-wrap"><button class="expand-toggle ${asdaShowDone ? 'open' : ''}" onclick="asdaShowDone=!asdaShowDone;renderAsdaShop()" style="margin-top:0;background:var(--green-light);border-color:var(--green);color:var(--green);">
-        <span class="arrow">▼</span> ✓ In basket (${doneItems.length})</button>`;
-      if (asdaShowDone) html += '<div style="margin-top:8px;">' + doneItems.map(renderAsdaItem).join('') + '</div>';
-      html += '</div>';
-    }
   }
   document.getElementById('asdaList').innerHTML = html;
 }
@@ -4581,8 +4600,7 @@ function openAsdaItem(idx) {
 function toggleAsdaDone(idx) {
   const item = asdaItems[idx];
   if (!item) return;
-  shopChecked[item.checkKey] = !item.checked;
-  if (item.checked) delete shopChecked[mergeKey(item.name)];
+  setTicked(item, !item.checked);
   if (asdaPending === item.checkKey) { asdaPending = null; document.getElementById('asdaConfirm').classList.remove('show'); }
   saveState();
   renderAsdaShop();
