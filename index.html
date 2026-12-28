@@ -300,6 +300,8 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .rcard .n { font-size:15px; line-height:19px; font-weight:700; height:38px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 .rcard .m { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .rcard.archived { opacity:0.55; }
+.form-input.guess, .ing-form-row input.guess { border-color:var(--warn-ink); background:var(--warn-tint); }
+.ing-form-row input::-webkit-calendar-picker-indicator { display:none !important; }
 /* Compact recipe rows */
 .rlist { background:var(--card); border:1px solid var(--ring); border-radius:22px; overflow:hidden; }
 .rrow { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:8px 14px 8px 10px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; }
@@ -357,7 +359,7 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .ing-form-row input, .ing-form-row select { min-height:44px; padding:0 10px; border:1px solid transparent; border-radius:12px; background:var(--field); font-size:15px; width:100%; min-width:0; outline:none; }
 .ing-form-row input:focus, .ing-form-row select:focus { border-color:var(--accent); }
 @media (max-width:560px) {
-  .ing-form-row { grid-template-columns:58px 64px minmax(0,1fr) 32px; padding-bottom:8px; border-bottom:1px solid var(--line); margin-bottom:8px; }
+  .ing-form-row { grid-template-columns:64px 92px minmax(0,1fr) 32px; padding-bottom:8px; border-bottom:1px solid var(--line); margin-bottom:8px; }
   .ing-form-row input:nth-child(3) { grid-column:1 / 4; grid-row:1; }
   .ing-form-row input:nth-child(1) { grid-row:2; grid-column:1; }
   .ing-form-row input:nth-child(2) { grid-row:2; grid-column:2; }
@@ -777,12 +779,19 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="recipeModalTitle">
       <h2 id="recipeModalTitle">Add recipe</h2>
       <div class="form-group" id="scrapeSection">
-        <label class="form-label" for="scrapeUrl">Import from a web link</label>
+        <button class="btn-outline" onclick="pasteRecipe()" id="pasteBtn" style="width:100%;height:48px;margin-bottom:12px;"><svg class="i" style="width:18px;height:18px;margin-right:8px;vertical-align:-4px"><use href="#i-copy"/></svg>Paste recipe text</button>
+        <div id="pasteBox" style="display:none;margin-bottom:12px;">
+          <label class="sr" for="pasteText">Recipe text</label>
+          <textarea class="form-input" id="pasteText" rows="6" placeholder="Paste a caption, message or note" style="resize:vertical;"></textarea>
+          <button class="btn-primary" onclick="readPastedText()" style="width:100%;margin-top:8px;">Read recipe</button>
+        </div>
+        <label class="form-label" for="scrapeUrl">Or import from a website</label>
         <div style="display:flex;gap:8px;">
           <input class="form-input" id="scrapeUrl" placeholder="Paste a recipe link" style="flex:1;">
           <button class="btn-primary" onclick="scrapeRecipe()" id="scrapeBtn">Import</button>
         </div>
         <div id="scrapeStatus" style="font-size:13px;margin-top:6px;color:var(--muted);display:none;"></div>
+        <div id="scaleRow" style="display:none;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;"><span id="scaleText" style="font-size:14px;font-weight:700;"></span><button class="btn-outline" onclick="scaleImport()">Change to serve 2</button></div>
       </div>
       <div class="form-group">
         <label class="form-label" for="rName">Recipe name</label>
@@ -818,6 +827,10 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
         <span class="form-label">Ingredients</span>
         <div id="rIngredients"></div>
         <button class="add-ing-btn" onclick="addIngredientRow()">+ Add ingredient</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="rLink">Reel or website link</label>
+        <input class="form-input" id="rLink" type="url" inputmode="url" placeholder="Optional" autocomplete="off">
       </div>
       <div class="form-group">
         <label class="form-label" for="rNotes">Notes</label>
@@ -1334,6 +1347,7 @@ async function init() {
   }
   rebuildIngredientIndex();
   renderAll();
+  checkImportHash();
 }
 
 function applyMainState(s) {
@@ -2849,14 +2863,16 @@ function renderCook() {
       <div class="hero-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}<span>${esc(r.last_cooked ? 'Last cooked ' + lastCookedText(r) : 'Never cooked')}</span></div>
     </div>`;
   const ings = r.ingredients || [];
+  const nt = splitNotes(r.notes);
   const got = cookCtx.got;
   document.getElementById('cookBody').innerHTML = `
     <div class="card cook-row"><span>Keep screen on</span><button class="switch" role="switch" aria-checked="${keepAwake}" aria-label="Keep screen on" onclick="toggleKeepAwake()"></button></div>
+    ${nt.link ? `<a class="btn-outline" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin-top:14px;text-decoration:none" href="${esc(nt.link)}" target="_blank" rel="noopener">${icon('link', 18)}${isInstagram(nt.link) ? 'Watch reel' : 'Open original recipe'}</a>` : ''}
     <div class="section-head"><h2>Ingredients</h2><span style="font-size:13px;font-weight:600;color:var(--muted)">${ings.length ? `${got.size} of ${ings.length} ready` : ''}</span></div>
     ${ings.length ? `<div class="list">${ings.map((ing, i) => `<div class="ing-row ${got.has(i) ? 'got' : ''}" role="checkbox" aria-checked="${got.has(i)}" tabindex="0" onclick="toggleGot(${i})">
         <span class="check ${got.has(i) ? 'checked' : ''}"></span><span class="nm">${esc(ing.name)}</span><span class="qt">${esc(qtyText(ing))}</span></div>`).join('')}</div>`
       : `<div class="card" style="padding:16px"><div style="font-weight:700;margin-bottom:4px">No ingredients yet</div><div style="font-size:14px;color:var(--muted);margin-bottom:12px">Add them so they go on the shopping list.</div><button class="btn-primary" onclick="closeCook();editRecipe('${r.id}')">Add ingredients</button></div>`}
-    ${r.notes ? `<div class="section-head"><h2>Notes</h2></div><div class="card notes-box">${esc(r.notes)}</div>` : ''}`;
+    ${nt.text ? `<div class="section-head"><h2>Notes</h2></div><div class="card notes-box">${esc(nt.text)}</div>` : ''}`;
   const stars = [1, 2, 3, 4, 5].map(n => `<button class="${n <= cookCtx.stars ? 'on' : ''}" aria-label="${n} star${n === 1 ? '' : 's'}" aria-pressed="${n <= cookCtx.stars}" onclick="setStars(${n})">★</button>`).join('');
   document.getElementById('cookFoot').innerHTML = `
     <div style="flex:1;min-width:0"><div class="q">How was it?</div><div class="stars" role="group" aria-label="Rate this meal">${stars}</div></div>
@@ -3057,6 +3073,413 @@ async function importData(event) {
 }
 
 // ═══════════════════════════════════════
+// IMPORT FROM TEXT (Instagram captions, messages, notes)
+// ═══════════════════════════════════════
+// Reads a caption without any outside service. Anything it had to guess is flagged for checking.
+const FRACS = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875, '⅕': 0.2 };
+const NUM = '(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?|\\.\\d+)';
+const UNIT_WORDS = [
+  ['tbsp', 'tbsps?|tablespoons?|tbs'], ['tsp', 'tsps?|teaspoons?'], ['kg', 'kgs?|kilograms?|kilos?'], ['g', 'g|gr|grams?|grammes?'],
+  ['ml', 'mls?|millilit(?:re|er)s?'], ['l', 'l|lit(?:re|er)s?'], ['floz', 'fl\\.? ?oz|fluid ounces?'], ['oz', 'oz|ounces?'], ['lb', 'lbs?|pounds?'], ['cup', 'cups?'],
+  ['tin', 'tins?|cans?'], ['pack', 'packs?|packets?|pkgs?'], ['jar', 'jars?'], ['bunch', 'bunch(?:es)?'], ['handful', 'handfuls?'], ['pinch', 'pinch(?:es)?|dash(?:es)?'],
+  ['clove', 'cloves?'], ['slice', 'slices?'], ['stick', 'sticks?'], ['bag', 'bags?'], ['sprig', 'sprigs?']
+];
+const UNIT_RE = UNIT_WORDS.map(u => u[1]).join('|');
+function unitOf(w) { const x = String(w || '').toLowerCase().replace(/\.$/, ''); const u = UNIT_WORDS.find(([, re]) => new RegExp('^(?:' + re + ')$').test(x)); return u ? u[0] : ''; }
+function toNum(s) {
+  s = String(s).trim();
+  const m = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (m) return +m[1] + m[2] / m[3];
+  const f = s.match(/^(\d+)\/(\d+)$/);
+  return f ? f[1] / f[2] : parseFloat(s);
+}
+function tidyNum(n) { return String(Math.round(n * 100) / 100); }
+
+const UK_NAMES = [
+  [/\b(fresh )?cilantro\b/i, 'fresh coriander'], [/\b(scallions?|green onions?)\b/i, 'spring onions'], [/\bbell pepper/i, 'pepper'], [/\beggplants?\b/i, 'aubergine'],
+  [/\bzucchinis?\b/i, 'courgette'], [/\barugula\b/i, 'rocket'], [/\bheavy (whipping )?cream\b/i, 'double cream'], [/\bhalf (and|&) half\b/i, 'single cream'],
+  [/\ball[- ]purpose flour\b/i, 'plain flour'], [/\bcorn ?starch\b/i, 'cornflour'], [/\bshrimps?\b/i, 'prawns'], [/\b(?:lean )?(?:ground|minced) (beef|turkey|pork|lamb|chicken)\b/i, '$1 mince'],
+  [/\bbroth\b/i, 'stock'], [/\btomato paste\b/i, 'tomato purée'], [/\bchil[ie](?= (oil|flakes?|powder|sauce|crisp|paste|jam))/i, 'chilli'], [/\bchil[ie](es|s)\b/i, 'chillies'],
+  [/\b(powdered|confectioners'?) sugar\b/i, 'icing sugar'], [/\bgarbanzo beans?\b/i, 'chickpeas'], [/\b(yellow|white|brown) onions?\b/i, 'onion'], [/\bkosher salt\b/i, 'salt'],
+  [/\bbaking soda\b/i, 'bicarbonate of soda'], [/\bskirt steak\b/i, 'bavette steak'], [/\bmozzarella cheese\b/i, 'mozzarella'], [/\bred pepper flakes\b/i, 'chilli flakes']
+];
+const CUP_G = [[/rice|couscous|quinoa/, 185], [/flour|cornflour/, 125], [/sugar/, 200], [/oats/, 90], [/panko|breadcrumb/, 60], [/parmesan|cheddar|mozzarella|cheese|gruy/, 110],
+  [/spinach|rocket|kale|basil|coriander|parsley/, 30], [/pasta|macaroni|penne|rigatoni|orzo/, 110], [/peas|sweetcorn|corn\b|beans|lentil|chickpea/, 160], [/butter/, 225], [/nuts|almond|cashew|peanut(?! butter)/, 140],
+  [/tomato/, 180], [/onion|pepper|carrot|mushroom|broccoli|celery/, 140]];
+const LIQUID = /stock|milk|cream|water|wine|juice|oil|sauce|passata|vinegar|yogh?urt|honey|syrup|beer|coconut/;
+const PREP = 'grated|chopped|diced|sliced|minced|crushed|shredded|cubed|melted|softened|toasted|peeled|halved|torn|cooked|warmed|beaten';
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F\u200D]/gu;
+
+function normaliseText(raw) {
+  let t = String(raw || '').replace(/\r/g, '\n').replace(/[\u00A0\u2009\u202F]/g, ' ').replace(/\u2044/g, '/');
+  // "1½" → 1.5, "½" → 0.5
+  t = t.replace(/(\d+)? ?([½¼¾⅓⅔⅛⅜⅝⅞⅕])/g, (m, whole, f) => (m.startsWith(' ') ? ' ' : '') + tidyNum((whole ? +whole : 0) + FRACS[f]));
+  // A fraction the phone misread as "%": call it a half and flag it (the .5001 marks it as a guess)
+  t = t.replace(new RegExp('(^|[\\s*•,+])(\\d)?[¥]?%(?=\\s*(?:' + UNIT_RE + ')\\b)', 'gim'), (m, a, d) => a + (d || '0') + '.5001')
+    .replace(/^(\s*[*•·-]\s*)[¥]?%(?=\s+[a-z])/gim, '$10.5001');
+  return t.replace(/(\d)\s*[–—]\s*(?=\d)/g, '$1-');
+}
+const BULLET = /^\s*(?:[*•·●▪◦‣∙○■□–—-]|\u2705|\u2714|[\u25AA-\u25FE])\s*/;
+const ING_HEAD = /^(?:the |full |all )?(?:ingredients?|what you(?:'|’)?(?:ll)? need|you(?:'|’)?ll need|shopping list)\b[^\d]{0,30}$/i;
+const METHOD_HEAD = /^(?:the )?(?:method|instructions?|directions?|steps?|preparation|how to(?: make(?: it)?)?|to make|let(?:'|’)?s make it|cooking steps)\b[^\d]{0,24}$/i;
+const SERVE_HEAD = /^(?:to serve|to garnish|for garnish|garnish(?:es)?|for serving|serve with|to finish|toppings?|optional(?: toppings?)?)\s*(?::|-)\s*/i;
+
+function cleanLines(raw) {
+  const lines = normaliseText(raw).split('\n').map(l => l.replace(/@[\w.]+/g, '').replace(/\s+$/, ''));
+  const longest = Math.max(20, ...lines.map(l => l.length));
+  const out = [];
+  let lastLen = 0;
+  lines.forEach(src => {
+    const l = src.trim();
+    if (!l) { out.push(''); return; }
+    if (/^\d{1,2}:\d{2}(\s|$)/.test(l) || /^(saved|reels|follow(ing)?|more|less|\d{1,3}%?|reply|see translation|view all.*comments?)$/i.test(l)) return;
+    // Screenshots break long lines in two, so stitch the second half back on
+    const prev = out[out.length - 1];
+    if (prev && !BULLET.test(l) && /^[a-z(&+]/.test(l) && (lastLen >= longest * 0.6 || /[,&+(]$/.test(prev))) { out[out.length - 1] = prev + ' ' + l; lastLen = l.length; return; }
+    out.push(l);
+    lastLen = l.length;
+  });
+  // Two overlapping screenshots repeat a run of lines: keep the first copy
+  const key = l => l.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const text = out.filter(l => key(l));
+  for (let i = 0; i < text.length; i++) for (let j = i + 1; j < text.length; j++) {
+    let n = 0;
+    while (j + n < text.length && i + n < j && key(text[i + n]) === key(text[j + n])) n++;
+    if (n >= 3) { const cut = new Set(text.slice(j, j + n)); let seen = 0, skip = j; const res = []; out.forEach(l => { if (key(l)) { if (seen >= skip && seen < skip + n && cut.has(l)) { seen++; return; } seen++; } res.push(l); }); return res; }
+  }
+  return out;
+}
+
+function ukName(name) {
+  let n = name.replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim().replace(/^of\s+/i, '').replace(/[.,;:]+$/, '').trim();
+  UK_NAMES.forEach(([re, to]) => { n = n.replace(re, to); });
+  const m = n.match(new RegExp('^((?:freshly |finely |roughly |thinly )?(?:' + PREP + '))\\s+(.+)$', 'i'));
+  if (m && !/^(tomato|cooked (rice|chicken)|peanuts)/i.test(m[2]) && !/tomatoes/i.test(m[2])) n = m[2] + ', ' + m[1].toLowerCase();
+  return n;
+}
+
+// One ingredient, e.g. "1.5 cups chicken broth" → { qty:'360', unit:'ml', name:'chicken stock' }
+function parseIngredient(text, listGuess) {
+  let s = text.replace(BULLET, '').replace(EMOJI_RE, '').trim();
+  let optional = false;
+  s = s.replace(/\s*[(\[]?\boptional\b[)\]]?/i, () => { optional = true; return ''; });
+  if (!s) return null;
+  let qty = null, unit = '', guess = false;
+  s = s.replace(/^(?:a|one)\s+(?=(?:small |large |big |good )?(?:pinch|handful|bunch|dash|knob|splash|drizzle|tin|can|pack|jar|bag|clove|slice)\b)/i, '1 ').replace(/^(?:about|approx\.?|around|roughly|~)\s*(?=\d)/i, '');
+  s = s.replace(/^half an?\s+/i, '0.5 ');
+  s = s.replace(/^(handful|bunch|pinch|dash)\s+(?:of\s+)?/i, '1 $1 ');
+  s = s.replace(/^(?:1 )?(?:good |small |big )?(splash|drizzle|knob|glug|squeeze)\s+(?:of\s+)?/i, () => { guess = true; return '1 tbsp '; });
+  const juice = s.match(/^(?:the )?juice (?:of|from)\s+(?:(\d+(?:\.\d+)?)|an?|half an?|one)?\s*(.+)$/i);
+  if (juice) s = (juice[1] || '1') + ' ' + juice[2].replace(/^(lime|lemon|orange)s?.*/i, '$1');
+  // "1 x 400g tin tomatoes", "1 (14 oz) can beans", "400g can beans"
+  const tin = s.match(new RegExp('^(?:(' + NUM + ')\\s*(?:x\\s*)?)?[(]?\\s*' + NUM + '\\s*-?(?:g|ml|oz|ounces?)\\s*[)]?\\s*(tins?|cans?|jars?|packs?|packets?|bags?)\\s+(?:of\\s+)?(.+)$', 'i'));
+  if (tin) { qty = tin[1] ? toNum(tin[1]) : 1; unit = unitOf(tin[2]); s = tin[3]; }
+  else {
+    const m = s.match(new RegExp('^(' + NUM + ')(?:\\s*(?:-|to)\\s*(' + NUM + '))?\\s*(?:x\\s+)?(.*)$', 'i'));
+    if (m) {
+      qty = toNum(m[2] || m[1]);
+      s = m[3].replace(/^(?:heaped|level|large|small|medium|big|generous|scant)\s+(?=(?:tbsp|tsp|tablespoon|teaspoon|handful|bunch|pinch))/i, '');
+      const u = s.match(new RegExp('^(' + UNIT_RE + ')\\b\\.?\\s*(.*)$', 'i'));
+      if (u && (u[2] || !/clove/i.test(u[1]))) { unit = unitOf(u[1]); s = u[2]; }
+      // metric given in brackets or after a slash wins: "1 cup (240 ml) milk", "7oz/200g beef"
+      const alt = s.match(new RegExp('^\\s*[(/]\\s*(' + NUM + ')\\s*(g|kg|ml|l)\\b\\s*[)]?\\s*(.*)$', 'i'));
+      if (alt && alt[3]) { if (!/^(g|kg|ml|l)$/.test(unit)) { qty = toNum(alt[1]); unit = alt[2].toLowerCase(); } s = alt[3]; }
+      s = s.replace(new RegExp('^\\s*[(/]\\s*' + NUM + '\\s*(?:oz|lbs?|ounces?|pounds?|cups?|fl oz)\\b\\s*[)]?\\s*', 'i'), '');
+    }
+  }
+  if (qty !== null && Math.abs(qty % 1 - 0.5001) < 1e-6) { qty = Math.floor(qty) + 0.5; guess = true; }
+  s = s.replace(/\s*\([^)]*\)/g, p => /drained|frozen|cooked|raw|boneless/i.test(p) ? ', ' + p.replace(/[()]/g, '').trim() : '').replace(/\s*(?:,?\s*(?:to taste|as needed|for (?:frying|serving|garnish)))\s*$/i, '');
+  s = s.replace(/^(?:fresh|large|medium|small)\s+(?=garlic|onion|carrot|egg)/i, '');
+  let name = ukName(s);
+  if (!name || !/[a-z]{2}/i.test(name) || name.length > 90) return null;
+  // Garlic cloves: 3 "clove" of garlic
+  const gc = name.match(/^garlic cloves?(.*)$/i);
+  if (gc) { name = 'garlic' + gc[1]; unit = 'clove'; }
+  const lower = name.toLowerCase();
+  if (/^(coriander|cumin)$/.test(lower) && (unit === 'tsp' || unit === 'tbsp')) name = 'ground ' + lower;
+  // A squeeze of juice means buying the fruit
+  const jm = name.match(/^(lime|lemon) juice/i);
+  if (jm && (unit === 'tbsp' || unit === 'tsp' || qty === null)) { qty = Math.max(1, Math.ceil((unit === 'tsp' ? (qty || 0) / 3 : (qty || 1)) / 2)); unit = ''; name = jm[1].toLowerCase(); guess = true; }
+  // American measures
+  if (unit === 'cup') {
+    const c = LIQUID.test(lower) && !/peanut butter/.test(lower) ? null : CUP_G.find(([re]) => re.test(lower));
+    if (c) { qty = Math.round(qty * c[1] / 5) * 5; unit = 'g'; guess = true; } else if (LIQUID.test(lower)) { qty = Math.round(qty * 240 / 5) * 5; unit = 'ml'; } else guess = true;
+  } else if (unit === 'oz') { qty = Math.round(qty * 28.35 / 5) * 5; unit = 'g'; }
+  else if (unit === 'lb') { qty = Math.round(qty * 454 / 10) * 10; unit = 'g'; }
+  else if (unit === 'floz') { qty = Math.round(qty * 29.6 / 5) * 5; unit = 'ml'; }
+  else if (unit === 'stick' && /butter/.test(lower)) { qty = Math.round(qty * 113); unit = 'g'; }
+  if (qty === null || !isFinite(qty)) {
+    guess = true; qty = 1;
+    if (/^(sea |black |white |ground |cracked )*(salt|pepper)( and (black )?pepper)?$/i.test(name)) { unit = 'pinch'; }
+    else if (/fresh coriander|parsley|basil|mint|dill|chives|thyme|rosemary/i.test(name)) unit = 'bunch';
+    else if (/spring onion/i.test(name)) qty = 2;
+    else if (/seeds?|chilli oil|flakes|sauce|oil$/i.test(name)) unit = 'tbsp';
+  }
+  if (optional) name += ', optional';
+  return { qty, unit, name, guess };
+}
+
+// A line can hold several: "1 tbsp soy sauce, 1 tsp fish sauce" or "0.5 tsp each paprika, cumin & salt"
+function splitIngredientLine(line) {
+  let s = line.replace(BULLET, '').trim();
+  let list = false;
+  if (SERVE_HEAD.test(s)) { s = s.replace(SERVE_HEAD, ''); list = true; }
+  const out = [];
+  s.split(/\s*(?:,\s|;|\s\+|\s&|\sand)\s*(?=(?:\d|half an? ))/i).forEach(part => {
+    const each = part.match(new RegExp('^(' + NUM + '(?:\\s*-\\s*' + NUM + ')?\\s*(?:' + UNIT_RE + ')?)\\s+each(?:\\s+of)?:?\\s+(.+)$', 'i')) ||
+      (p => p && [p[0], p[2], p[1]])(part.match(new RegExp('^(.+?)\\s*[-,(]?\\s*(' + NUM + '\\s*(?:' + UNIT_RE + '))\\s+each\\)?$', 'i')));
+    if (each) { each[2].split(/\s*,\s*(?:and\s+|&\s*)?|\s+&\s+|\s+and\s+/i).filter(Boolean).forEach(n => out.push(each[1] + ' ' + n)); return; }
+    if (list) { part.split(/\s*,\s*(?:and\s+|&\s*)?|\s+&\s+|\s+and\s+/i).filter(Boolean).forEach(n => out.push(n)); return; }
+    if (/^salt\s*(?:&|and|\+|,)\s*(?:black )?pepper\b/i.test(part)) { out.push('salt', 'black pepper'); return; }
+    out.push(part);
+  });
+  return out;
+}
+
+function mergeIngredients(items) {
+  const ml = { tsp: 5, tbsp: 15, ml: 1, l: 1000 }, g = { g: 1, kg: 1000 };
+  const out = [];
+  items.forEach(it => {
+    const k = mergeKey(it.name.split(',')[0]);
+    const ex = out.find(o => o.k === k);
+    if (!ex) { out.push(Object.assign({ k, bare: it.bare }, it)); return; }
+    if (it.none) return;                                            // no amount given: the first one covers it
+    if (ex.none) { Object.assign(ex, it); return; }
+    if (ex.unit === it.unit) { ex.qty += it.qty; }
+    else if (ml[ex.unit] && ml[it.unit]) {
+      const total = ex.qty * ml[ex.unit] + it.qty * ml[it.unit];
+      if (ex.unit === 'ml' || it.unit === 'ml') { ex.qty = Math.round(total / 5) * 5; ex.unit = 'ml'; }
+      else { ex.unit = total >= 15 ? 'tbsp' : 'tsp'; ex.qty = total / ml[ex.unit]; }
+    } else if (g[ex.unit] && g[it.unit]) { ex.qty = ex.qty * g[ex.unit] + it.qty * g[it.unit]; ex.unit = 'g'; }
+    else { out.push(Object.assign({ k: k + '#' }, it)); return; }
+    ex.guess = ex.guess || it.guess;
+  });
+  return out;
+}
+
+function findTitle(lines) {
+  for (const raw of lines) {
+    let l = raw.replace(EMOJI_RE, ' ').replace(/#\w+/g, '').replace(/^(?:recipe|save (?:this|for later)|new recipe)\s*[:!-]\s*/i, '').replace(/\s+/g, ' ').trim();
+    l = l.split(/[.!?|:](?:\s|$)|\s[-–—]\s/)[0].trim();
+    l = l.replace(/[\s,(]*\b(?:ready in|in (?:just |only |under )?\d+|under \d+)\b.*$/i, '').trim();
+    const words = l.split(' ').filter(Boolean);
+    const letters = (l.match(/[a-z]/gi) || []).length;
+    if (words.length < 2 || words.length > 9 || letters < l.length * 0.75 || words.filter(w => w.length > 2).length < 2) continue;
+    if (/\b(follow|comment|save|link|bio|dm|subscribe|likes?|serves?|calories|kcal|protein per)\b/i.test(l)) continue;
+    if ((l.match(/[A-Z]/g) || []).length > letters * 0.7 || l === l.toLowerCase()) l = l.toLowerCase().replace(/(^|[\s(&-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(And|With|The|In|Of|A)\b/g, (w, _, i) => i ? w.toLowerCase() : w);
+    return l;
+  }
+  return '';
+}
+function findTime(all, method) {
+  const mins = m => (m ? Math.round(toNum(m[2] || m[1]) * (/h/i.test(m[3]) ? 60 : 1)) : 0);
+  const T = '(' + NUM + ')(?:\\s*(?:-|to)\\s*(' + NUM + '))?\\s*-?\\s*(h(?:ou)?rs?|min(?:ute)?s?)\\b';
+  const total = all.match(new RegExp('(?:total(?: time)?|ready in|takes|done in)\\W{0,4}(?:only |just |about |under )?' + T, 'i'));
+  if (total) return { time: mins(total), guess: false };
+  const prep = all.match(new RegExp('prep(?:aration)?(?:\\s*time\\W{0,4}|\\s*[:-]\\s*)' + T, 'i')), cook = all.match(new RegExp('cook(?:ing)?(?:\\s*time\\W{0,4}|\\s*[:-]\\s*)' + T, 'i'));
+  if (prep || cook) return { time: mins(prep) + mins(cook), guess: false };
+  const title = all.slice(0, 200).match(/\b(\d{2})[- ]min(?:ute)?s?\b/i);
+  if (title) return { time: +title[1], guess: false };
+  let sum = 0;
+  method.split(/[.;\n]/).forEach(sen => { if (!/marinat|overnight|chill|fridge/i.test(sen)) for (const m of sen.matchAll(new RegExp(T, 'gi'))) sum += mins(m); });
+  return sum ? { time: Math.max(10, Math.round(sum / 5) * 5), guess: true } : { time: null, guess: false };
+}
+
+function parseRecipeText(raw) {
+  const linkM = String(raw).match(/https?:\/\/[^\s)]+/);
+  const link = linkM ? cleanLink(linkM[0]) : '';
+  const lines = cleanLines(String(raw).replace(/https?:\/\/[^\s)]+/g, ''));
+  const plain = l => l.replace(EMOJI_RE, '').replace(/^[\s*_~-]+|[\s*_~:.-]+$/g, '').trim();
+  const start = lines.findIndex(l => l && ING_HEAD.test(plain(l)));
+  let end = lines.findIndex((l, i) => i > start && l && METHOD_HEAD.test(plain(l)));
+  const isStep = l => /^(?:step\s*)?\d{1,2}\s*[.):]\s+[A-Z]/.test(l) && l.length > 30;
+  if (end < 0) end = lines.findIndex((l, i) => i > start && isStep(l));
+  const stop = end < 0 ? lines.length : end;
+  const hasQty = l => new RegExp('^' + NUM + '\\s*(?:-|x|to|[a-z(/])', 'i').test(l.replace(BULLET, '').trim()) && !isStep(l);
+  let block;
+  if (start >= 0) block = lines.slice(start + 1, stop);
+  else {
+    const first = lines.findIndex((l, i) => i < stop && hasQty(l) && l.length < 80);
+    block = first < 0 ? [] : lines.slice(first, stop);
+    if (first > 0 && BULLET.test(lines[first - 1] || '')) block.unshift(lines[first - 1]);
+  }
+  const bulleted = block.filter(l => BULLET.test(l)).length >= 3;
+  const items = [];
+  block.forEach((l, i) => {
+    if (!l || /^#/.test(l)) return;
+    const p = plain(l);
+    const serve = SERVE_HEAD.test(l.replace(BULLET, ''));
+    if (!serve && !hasQty(l)) {
+      const isBullet = BULLET.test(l);
+      const alone = !block[i - 1] && (i + 1 >= block.length || !block[i + 1]);
+      if (/:$/.test(l) || /^for (the|your)\b/i.test(p) || (!isBullet && (bulleted || alone || /\b(sauce|marinade|dressing|broth|toppings?|filling|base|garnish|serve)$/i.test(p) && p.split(' ').length <= 3))) return;
+      // "Chicken" above "2 chicken breasts" is a heading, not something to buy
+      const words = p.toLowerCase();
+      if (!isBullet && p.split(' ').length <= 3 && block.slice(i + 1).some(x => x && hasQty(x) && x.toLowerCase().includes(words))) return;
+      if (p.length > 60 || /[.!?]\s*$/.test(l) && p.split(' ').length > 6) return;
+    }
+    splitIngredientLine(l).forEach(part => {
+      const noQty = !new RegExp('^\\s*(?:' + NUM + '|a |an |one |half |juice )', 'i').test(part);
+      const ing = parseIngredient(part);
+      if (ing) items.push(Object.assign(ing, { none: noQty }));
+    });
+  });
+  const ingredients = mergeIngredients(items).map(it => {
+    const bare = it.name.split(',')[0];
+    let g = guessIngredient(bare);
+    if (!g.known && /^ground (?!almond)|powder$|seeds$/i.test(bare) && !/baking|custard|cocoa|milk/i.test(bare)) g = { aisle: 'Herbs & Spices' };
+    else if (!g.aisle && /marinade|paste|sauce|seasoning base|flavou?r base/i.test(bare)) g = { aisle: 'Cupboard Staples' };
+    return { qty: tidyNum(it.qty), unit: it.unit, name: it.name.charAt(0).toLowerCase() === it.name.charAt(0) || /^[A-Z]{2}/.test(it.name) ? it.name : it.name.charAt(0).toLowerCase() + it.name.slice(1), aisle: g.aisle || 'Other', guess: !!it.guess };
+  });
+  const method = end < 0 ? '' : lines.slice(METHOD_HEAD.test(plain(lines[end])) ? end + 1 : end).filter(l => l && !/^#/.test(l) && !/^(save|follow|comment|tag|would you)\b/i.test(l) && !/^\d{1,2} (january|february|march|april|may|june|july|august|september|october|november|december)$/i.test(l)).join('\n').replace(EMOJI_RE, '').replace(/\n(?=[a-z])/g, ' ').replace(/(\d{3})\s*°?\s*F\b/g, (m, f) => Math.round((f - 32) * 5 / 9) + '°C').trim();
+  const all = lines.join('\n');
+  const t = findTime(all, method);
+  const headEnd = start >= 0 ? start : lines.findIndex(l => hasQty(l));
+  // A line that tags another account is usually a sponsor sentence, not the dish
+  const tagged = new Set(String(raw).split('\n').filter(l => /@\w/.test(l)).map(l => normaliseText(l).replace(/@[\w.]+/g, '').trim()));
+  let name = findTitle(lines.slice(0, headEnd < 0 ? Math.min(lines.length, 6) : headEnd).filter(l => !tagged.has(l)));
+  let nameGuess = false;
+  if (!name) {
+    // No title in shot: a hashtag like #CoconutCurry is the next best thing
+    const food = new RegExp('chicken|beef|pork|salmon|prawn|curry|pasta|rice|noodle|taco|burger|soup|stew|salad|pie|bake|pizza|wrap|bowl|traybake|' + (ingredients.flatMap(i => i.name.toLowerCase().split(/\W+/)).filter(w => w.length > 4).join('|') || 'zzz'), 'i');
+    const tag = (String(raw).match(/#\w+/g) || []).map(h => h.slice(1).replace(/([a-z])([A-Z])/g, '$1 $2')).find(h => h.includes(' ') && food.test(h));
+    if (tag) { name = tag.replace(/\bAnd\b/g, 'and'); nameGuess = true; }
+  }
+  const sv = all.match(/\b(?:serves|servings?|feeds|makes)\W{0,3}(\d{1,2})\b(?!\s*(?:g|ml))/i) || all.match(/\b(\d{1,2})\s+(?:servings|people|portions)\b/i);
+  const hay = (name + ' ' + all).toLowerCase();
+  const ingNames = ingredients.map(i => i.name.toLowerCase()).join('|');
+  const meal_type = /\bcurry|masala|korma|katsu|tikka|balti|bhuna|dhal|\bdal\b/.test(hay) ? 'curry'
+    : /pasta|spaghetti|rigatoni|penne|linguine|tagliatelle|macaroni|orzo|gnocchi|lasagn|fettuccine|fusilli/.test(ingNames) ? 'pasta'
+    : /\brice\b(?! (vinegar|wine))|noodle/.test(ingNames) ? 'rice' : /salad/.test((name || '').toLowerCase()) ? 'salad'
+    : ingredients.some(i => i.aisle === 'Meat & Fish') && /potato|broccoli|carrot|green beans/.test(ingNames) ? 'meat_veg' : null;
+  const tags = [];
+  if (/slow[- ]?cooker|crock[- ]?pot/.test(hay)) tags.push('slow_cooker');
+  if (t.time && !t.guess && t.time < 30 && !tags.length) tags.push('quick');
+  return { name, nameGuess, time: t.time, timeGuess: t.guess, serves: sv ? +sv[1] : null, ingredients, tags, meal_type, method, link };
+}
+
+// ── Links are kept as the last line of the notes, so nothing in the database has to change ──
+function cleanLink(u) {
+  try {
+    const x = new URL(String(u).trim());
+    if (!/^https?:$/.test(x.protocol)) return '';
+    return /(^|\.)instagram\.com$/.test(x.hostname) ? x.origin + x.pathname : x.href;
+  } catch (e) { return ''; }
+}
+function isInstagram(u) { try { return /(^|\.)instagram\.com$/.test(new URL(u).hostname); } catch (e) { return false; } }
+function splitNotes(notes) {
+  const m = String(notes || '').match(/(?:^|\n)Link: (https?:\/\/\S+)\s*$/);
+  return m ? { text: notes.slice(0, m.index).trim(), link: cleanLink(m[1]) } : { text: notes || '', link: '' };
+}
+function joinNotes(text, link) { const l = cleanLink(link); return [String(text || '').trim(), l ? 'Link: ' + l : ''].filter(Boolean).join('\n') || null; }
+
+// ── Import screen ──
+let importServes = null;
+function importStatus(msg, bad) {
+  const el = document.getElementById('scrapeStatus');
+  el.style.display = 'block';
+  el.style.color = bad ? 'var(--danger)' : 'var(--muted)';
+  el.textContent = msg;
+}
+async function pasteRecipe() {
+  let text = '';
+  try { text = await navigator.clipboard.readText(); } catch (e) {}
+  if (text && text.trim()) return importText(text);
+  document.getElementById('pasteBox').style.display = 'block';
+  document.getElementById('pasteText').focus();
+  importStatus('Paste the text into the box, then tap Read recipe.');
+}
+function readPastedText() {
+  const t = document.getElementById('pasteText').value;
+  if (!t.trim()) return importStatus('The box is empty. Paste the recipe text first.', true);
+  importText(t);
+}
+const REEL_HELP = 'The app can\u2019t read reels from a link. I\u2019ve kept the link below. Screenshot the caption and use the Meal Planner shortcut, or paste the text.';
+function importText(text) {
+  const only = text.trim().match(/^https?:\/\/\S+$/);
+  if (only) {
+    if (isInstagram(only[0])) { document.getElementById('rLink').value = cleanLink(only[0]); return importStatus(REEL_HELP, true); }
+    document.getElementById('scrapeUrl').value = only[0];
+    return scrapeRecipe();
+  }
+  rebuildIngredientIndex();
+  const r = parseRecipeText(text);
+  if (!r.ingredients.length) {
+    document.getElementById('pasteBox').style.display = 'block';
+    document.getElementById('pasteText').value = text;
+    return importStatus('I couldn\u2019t find any ingredients in that text. Check it below and try again.', true);
+  }
+  const nameEl = document.getElementById('rName');
+  nameEl.value = r.name;
+  nameEl.classList.toggle('guess', r.nameGuess);
+  const timeEl = document.getElementById('rTime');
+  timeEl.value = r.time || '';
+  timeEl.classList.toggle('guess', !!r.timeGuess);
+  document.querySelectorAll('#rTags .tag-option').forEach(t => t.classList.toggle('selected', r.tags.includes(t.dataset.tag)));
+  document.querySelectorAll('#rMealType .tag-option').forEach(t => t.classList.toggle('selected', r.meal_type === t.dataset.tag));
+  document.getElementById('rNotes').value = r.method;
+  if (r.link) document.getElementById('rLink').value = r.link;
+  fillImported(r.ingredients);
+  document.getElementById('pasteBox').style.display = 'none';
+  importServes = r.serves;
+  const n = r.ingredients.length, g = r.ingredients.filter(i => i.guess).length;
+  importStatus(`Found ${n} ingredient${n === 1 ? '' : 's'}.` + (g ? ` ${g} amount${g === 1 ? ' is a guess' : 's are guesses'}, marked in amber.` : '') + (r.name ? (r.nameGuess ? ' The name is a guess too.' : '') : ' Add a name.') + ' Check it, then save.');
+  const sc = document.getElementById('scaleRow');
+  sc.style.display = r.serves && r.serves > 2 ? 'flex' : 'none';
+  document.getElementById('scaleText').textContent = `Written for ${r.serves}`;
+  if (!r.name) document.getElementById('rName').focus();
+}
+function fillImported(list) {
+  const box = document.getElementById('rIngredients');
+  box.innerHTML = '';
+  const order = SHOP_AISLES.map(a => a[0]);
+  list.slice().sort((a, b) => order.indexOf(a.aisle) - order.indexOf(b.aisle)).forEach(i => {
+    addIngredientRow(i.qty, i.unit, i.name, i.aisle, true);
+    const row = box.lastElementChild;
+    row.querySelectorAll('input')[1].dataset.auto = '0';
+    if (i.guess) {
+      const q = row.querySelector('input');
+      q.classList.add('guess');
+      q.setAttribute('aria-label', 'Amount, guessed');
+      q.addEventListener('input', () => q.classList.remove('guess'), { once: true });
+    }
+  });
+}
+function scaleImport() {
+  if (!importServes) return;
+  const f = 2 / importServes;
+  document.querySelectorAll('#rIngredients .ing-form-row').forEach(row => {
+    const [q, u] = row.querySelectorAll('input');
+    const n = parseFloat(q.value);
+    if (!isFinite(n)) return;
+    const unit = u.value.trim().toLowerCase();
+    q.value = tidyNum(/^(g|ml)$/.test(unit) ? Math.max(5, Math.round(n * f / 5) * 5) : /^(tsp|tbsp)$/.test(unit) ? Math.max(0.25, Math.round(n * f * 4) / 4) : Math.max(0.5, Math.round(n * f * 2) / 2));
+  });
+  importServes = null;
+  document.getElementById('scaleRow').style.display = 'none';
+  showToast('Amounts changed to serve 2');
+}
+function resetImport(recipe) {
+  const n = splitNotes(recipe ? recipe.notes : '');
+  document.getElementById('rNotes').value = n.text;
+  document.getElementById('rLink').value = n.link;
+  document.getElementById('pasteBox').style.display = 'none';
+  document.getElementById('pasteText').value = '';
+  document.getElementById('scaleRow').style.display = 'none';
+  ['rTime', 'rName'].forEach(id => document.getElementById(id).classList.remove('guess'));
+  importServes = null;
+}
+// The iPhone shortcut opens the app at #import
+function checkImportHash() {
+  if (location.hash !== '#import' || !document.getElementById('appWrap').classList.contains('visible')) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  showScreen('recipes');
+  openRecipeModal();
+  importStatus('Tap Paste recipe text to bring in your screenshot.');
+}
+window.addEventListener('hashchange', checkImportHash);
+
+// ═══════════════════════════════════════
 // RECIPE MODAL
 // ═══════════════════════════════════════
 function openRecipeModal(recipe = null) {
@@ -3098,7 +3521,7 @@ function openRecipeModal(recipe = null) {
   }
 
   // Notes
-  document.getElementById('rNotes').value = recipe ? (recipe.notes || '') : '';
+  resetImport(recipe);
 
   document.getElementById('recipeModal').classList.add('open');
 }
@@ -3230,7 +3653,7 @@ async function saveRecipe() {
 
   const tags = [...document.querySelectorAll('#rTags .tag-option.selected')].map(t => t.dataset.tag);
   const prepTime = parseInt(document.getElementById('rTime').value) || null;
-  const notes = document.getElementById('rNotes').value.trim() || null;
+  const notes = joinNotes(document.getElementById('rNotes').value, document.getElementById('rLink').value);
   const mealTypeEl = document.querySelector('#rMealType .tag-option.selected');
   const meal_type = mealTypeEl ? mealTypeEl.dataset.tag : null;
   const ingredients = [];
@@ -3284,7 +3707,7 @@ async function saveRecipe() {
   saveToLocal();
   closeRecipeModal();
   renderAll();
-  showToast(editingRecipeId ? 'Recipe updated ✏️' : 'Recipe added! 🎉');
+  showToast(editingRecipeId ? 'Recipe updated' : 'Recipe added');
 }
 
 // ═══════════════════════════════════════
@@ -3292,7 +3715,8 @@ async function saveRecipe() {
 // ═══════════════════════════════════════
 async function scrapeRecipe() {
   const url = document.getElementById('scrapeUrl').value.trim();
-  if (!url) return showToast('Paste a recipe URL first');
+  if (!url) return showToast('Paste a recipe link first');
+  if (isInstagram(url)) { document.getElementById('rLink').value = cleanLink(url); return importStatus(REEL_HELP, true); }
 
   const statusEl = document.getElementById('scrapeStatus');
   const btn = document.getElementById('scrapeBtn');
@@ -3345,10 +3769,11 @@ async function scrapeRecipe() {
 
     // Fill notes with method
     document.getElementById('rNotes').value = data.notes || '';
+    document.getElementById('rLink').value = cleanLink(url);
 
-    statusEl.textContent = '✓ Recipe imported — review and save below';
+    statusEl.textContent = 'Recipe imported. Check it, then save.';
     statusEl.style.color = 'var(--green)';
-    showToast('Recipe scraped! 🎉');
+    showToast('Recipe imported');
 
   } catch (e) {
     statusEl.textContent = 'Error: ' + e.message;
