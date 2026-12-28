@@ -314,6 +314,11 @@ svg.i { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2;
 .editor-foot { flex-shrink:0; display:flex; gap:8px; padding:12px 20px calc(var(--safe-bottom) + 12px); background:var(--bg); border-top:1px solid var(--line); }
 #recipeModal { padding-bottom:var(--kb, 0px); }
 #recipeModal.typing .editor-foot { padding-bottom:12px; }
+/* Swipe left on an ingredient to delete it */
+#rIngredients { overflow:hidden; overflow:clip; }
+.ing-form-row { position:relative; touch-action:pan-y; }
+.ing-swipe { position:absolute; left:100%; top:0; bottom:8px; width:100%; margin-left:8px; border:none; border-radius:14px; background:var(--danger); color:#fff; font-size:15px; font-weight:700; text-align:left; padding:0 0 0 14px; }
+.will-delete .ing-swipe { filter:brightness(1.15); padding-left:26px; }
 /* Compact recipe rows */
 .rlist { background:var(--card); border:1px solid var(--ring); border-radius:22px; overflow:hidden; }
 .rrow { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:8px 14px 8px 10px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; }
@@ -818,7 +823,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
       </div>
       <div class="form-group">
         <label class="form-label" for="rTime">Time (minutes)</label>
-        <input class="form-input" id="rTime" type="number" inputmode="numeric" placeholder="25">
+        <input class="form-input" id="rTime" type="text" inputmode="numeric" autocomplete="off" placeholder="25">
       </div>
       <div class="form-group">
         <span class="form-label">Tags</span>
@@ -935,7 +940,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.5';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -3749,7 +3754,7 @@ function addIngredientRow(qty = '', unit = '', name = '', aisle = 'Other', autoA
   const row = document.createElement('div');
   row.className = 'ing-form-row';
   row.innerHTML = `
-    <input placeholder="Qty" value="${esc(qty)}">
+    <input placeholder="Qty" inputmode="decimal" value="${esc(qty)}">
     <input placeholder="Unit" value="${esc(unit)}" list="unitList">
     <input placeholder="Ingredient name" value="${esc(name)}" list="ingNameList" autocomplete="off">
     <select aria-label="Aisle">
@@ -3764,7 +3769,8 @@ function addIngredientRow(qty = '', unit = '', name = '', aisle = 'Other', autoA
       <option value="Bakery" ${aisle === 'Bakery' ? 'selected' : ''}>Bakery</option>
       <option value="Household" ${aisle === 'Household' ? 'selected' : ''}>Household</option>
     </select>
-    <button class="remove-ing" aria-label="Remove ingredient" onclick="this.parentElement.remove()">×</button>`;
+    <button class="remove-ing" aria-label="Remove ingredient" onclick="removeIngredientRow(this.parentElement)">×</button>
+    <button class="ing-swipe" tabindex="-1" aria-hidden="true" onclick="removeIngredientRow(this.parentElement)">Delete</button>`;
   container.appendChild(row);
   const [, unitEl, nameEl] = row.querySelectorAll('input');
   const sel = row.querySelector('select');
@@ -3795,7 +3801,7 @@ async function saveRecipe() {
   const meal_type = mealTypeEl ? mealTypeEl.dataset.tag : null;
   const ingredients = [];
 
-  document.querySelectorAll('#rIngredients .ing-form-row').forEach(row => {
+  document.querySelectorAll('#rIngredients .ing-form-row:not([data-going])').forEach(row => {
     const inputs = row.querySelectorAll('input');
     const select = row.querySelector('select');
     const ingName = inputs[2].value.trim();
@@ -4363,13 +4369,14 @@ let editorSnap = '';
 function editorState() {
   const v = id => document.getElementById(id).value.trim();
   const sel = q => [...document.querySelectorAll(q + ' .tag-option.selected')].map(t => t.dataset.tag).join();
-  const rows = [...document.querySelectorAll('#rIngredients .ing-form-row')].map(r => [...r.querySelectorAll('input,select')].map(i => i.value.trim()));
+  const rows = [...document.querySelectorAll('#rIngredients .ing-form-row:not([data-going])')].map(r => [...r.querySelectorAll('input,select')].map(i => i.value.trim()));
   return JSON.stringify([v('rName'), v('rTime'), v('rLink'), v('rNotes'), v('pasteText'), v('scrapeUrl'), sel('#rTags'), sel('#rMealType'), rows.filter(r => r[2])]);
 }
 function editorDirty() { return editorState() !== editorSnap; }
 function requestCloseEditor() {
   if (document.getElementById('saveRecipeBtn').disabled) return false; // still saving
   if (editorDirty() && !confirm('Discard your changes to this recipe?')) return false;
+  document.getElementById('toast').classList.remove('show');
   closeRecipeModal();
   return true;
 }
@@ -4476,6 +4483,100 @@ function mustAsk(id) {
   }
   document.addEventListener('touchend', e => end(e, false), { passive: true });
   document.addEventListener('touchcancel', e => end(e, true), { passive: true });
+})();
+
+// ═══════════════════════════════════════
+// EASIER EDITING: cursor placement, and swipe left to delete an ingredient
+// ═══════════════════════════════════════
+(() => {
+  let touch = false, fresh = null;
+  document.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; }, true);
+  const isAmount = el => el.type === 'number' || /^(decimal|numeric)$/.test(el.inputMode) || el.matches('.ing-form-row input:nth-of-type(2)');
+  const isText = el => el.matches('textarea, input:not([type]), input[type=text], input[type=url], input[type=search], input[type=email]');
+  // Amounts: select the lot, so typing replaces it. Text: cursor to the end on the first tap; a second tap goes where you touch.
+  function place(el) {
+    if (document.activeElement !== el || !el.value) return;
+    try {
+      if (isAmount(el)) { el.select(); if (el.type !== 'number') el.setSelectionRange(0, el.value.length); return; }
+      if (!touch || !isText(el) || el.selectionStart !== el.selectionEnd) return;
+      // In a long note, stay where you tapped unless the phone dropped the cursor at the very start
+      if (el.tagName === 'TEXTAREA' && el.selectionStart > 0) return;
+      el.setSelectionRange(el.value.length, el.value.length);
+      if (el.tagName === 'INPUT') el.scrollLeft = el.scrollWidth;
+    } catch (e) {}
+  }
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    if (!el.matches || !el.matches('input, textarea') || /^(checkbox|radio|file|password)$/.test(el.type)) return;
+    fresh = el;
+    setTimeout(() => place(el), 0);
+    // The iPhone sets its own cursor just after focus, so place it once more
+    setTimeout(() => { if (fresh === el) { place(el); fresh = null; } }, 80);
+  });
+  document.addEventListener('click', e => { if (fresh && e.target === fresh) place(fresh); });
+  document.addEventListener('input', e => { if (e.target === fresh) fresh = null; }, true);
+  document.addEventListener('focusout', () => { fresh = null; });
+})();
+
+function removeIngredientRow(row) {
+  if (!row || !row.parentElement || row.dataset.going) return;
+  const box = row.parentElement, next = row.nextElementSibling;
+  const name = row.querySelectorAll('input')[2].value.trim();
+  row.dataset.going = '1';
+  if (row.contains(document.activeElement)) document.activeElement.blur();
+  const h = row.offsetHeight;
+  row.style.cssText += `;height:${h}px;overflow:hidden;transition:height .18s ease,opacity .18s ease,margin .18s ease,padding .18s ease`;
+  requestAnimationFrame(() => { row.style.height = '0px'; row.style.opacity = '0'; row.style.marginBottom = '0'; row.style.paddingBottom = '0'; });
+  setTimeout(() => { if (row.dataset.going) row.remove(); }, 200);
+  if (!name) return;
+  const session = editorSnap;
+  showToast(name.charAt(0).toUpperCase() + name.slice(1) + ' removed', 'Undo', () => {
+    if (editorSnap !== session || !document.getElementById('recipeModal').classList.contains('open')) return;
+    delete row.dataset.going;
+    row.removeAttribute('style');
+    if (row.parentElement !== box) box.insertBefore(row, next && next.parentElement === box ? next : null);
+    row.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+(() => {
+  const OPEN = 92;
+  let s = null, openRow = null;
+  const slide = (row, x, anim) => { row.style.transition = anim ? 'transform .2s cubic-bezier(.2,.8,.2,1)' : 'none'; row.style.transform = x ? `translateX(${x}px)` : ''; };
+  const shut = () => { if (openRow) { slide(openRow, 0, true); openRow = null; } };
+  document.addEventListener('touchstart', e => {
+    const row = e.target.closest && e.target.closest('#rIngredients .ing-form-row');
+    s = null;
+    if (openRow && row !== openRow) shut();
+    if (!row || row.dataset.going || e.touches.length !== 1) return;
+    const t = e.touches[0];
+    s = { row, x: t.clientX, y: t.clientY, from: row === openRow ? -OPEN : 0, on: false, d: 0 };
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!s) return;
+    const t = e.touches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+    if (!s.on) {
+      if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+      if (Math.abs(dx) < Math.abs(dy) * 1.4 || (dx > 0 && !s.from) || !e.cancelable) { s = null; return; }
+      s.on = true;
+      if (s.row.contains(document.activeElement)) document.activeElement.blur();
+    }
+    if (e.cancelable) e.preventDefault();
+    s.d = Math.min(0, s.from + dx);
+    slide(s.row, s.d, false);
+    s.row.classList.toggle('will-delete', -s.d > s.row.offsetWidth * 0.55);
+  }, { passive: false });
+  const finish = cancelled => {
+    if (!s) return;
+    const { row, on, d } = s; s = null;
+    if (!on) return;
+    const all = row.classList.contains('will-delete');
+    row.classList.remove('will-delete');
+    if (!cancelled && all) { openRow = null; slide(row, -row.offsetWidth, true); removeIngredientRow(row); return; }
+    if (!cancelled && -d > OPEN * 0.5) { slide(row, -OPEN, true); openRow = row; } else { slide(row, 0, true); if (openRow === row) openRow = null; }
+  };
+  document.addEventListener('touchend', () => finish(false), { passive: true });
+  document.addEventListener('touchcancel', () => finish(true), { passive: true });
 })();
 
 // ═══════════════════════════════════════
