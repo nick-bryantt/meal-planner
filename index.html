@@ -3108,10 +3108,25 @@ const CUP_G = [[/rice|couscous|quinoa/, 185], [/flour|cornflour/, 125], [/sugar/
   [/tomato/, 180], [/onion|pepper|carrot|mushroom|broccoli|celery/, 140]];
 const LIQUID = /stock|milk|cream|water|wine|juice|oil|sauce|passata|vinegar|yogh?urt|honey|syrup|beer|coconut/;
 const PREP = 'grated|chopped|diced|sliced|minced|crushed|shredded|cubed|melted|softened|toasted|peeled|halved|torn|cooked|warmed|beaten';
+// Prep instructions don't affect what you buy, so imports leave them out ("onion, diced" → "onion").
+// Words that do matter (boneless, frozen, smoked…) aren't in here, so they stay.
+const PREP_WORD = PREP + '|quartered|trimmed|washed|rinsed|drained|deseeded|de-seeded|seeded|pitted|stoned|cut|julienned|smashed|bashed|picked|separated|cored|pressed|thawed|defrosted|divided|packed|zested|juiced|whisked|mashed|patted|squeezed|scrubbed|spiralised|slit|scored|broken|crumbled|at room|room temp|to serve|to taste|to garnish|for serving|for garnish|for frying|plus|(?:\\w+ )?(?:removed|discarded)|leaves (?:only|picked)|stems? |ends? ';
+const PREP_ADV = '(?:(?:very|freshly|finely|roughly|thinly|thickly|coarsely|lightly|well|and|then|or|&)\\s+)*';
+const PREP_SEG = new RegExp('^' + PREP_ADV + '(?:' + PREP_WORD.replace('cooked|', '') + ')', 'i');
+function tidyIngredientName(name) {
+  const [first, ...rest] = String(name || '').split(/\s*,\s*|\s+[-–—]\s+/);
+  let n = first.trim();
+  // "finely chopped onion" and "onion finely chopped". Leaves products alone: chopped tomatoes, diced beef, cooked rice, crushed chillies
+  const lead = n.match(new RegExp('^' + PREP_ADV + '(' + PREP.replace('cooked|', '') + ')\\s+(?:and\\s+(?:' + PREP + ')\\s+)?(.+)$', 'i'));
+  if (lead && !/^(?:tomatoes|peanuts|chill)/i.test(lead[2]) && !(/diced|sliced|shredded/i.test(lead[1]) && /beef|lamb|pork|chicken|turkey|ham\b|meat|steak/i.test(lead[2]))) n = lead[2];
+  n = n.replace(new RegExp('\\s+' + PREP_ADV + '(?:' + PREP.replace('cooked|', '') + ')(?:\\s+(?:and|&)\\s+(?:' + PREP + '))?$', 'i'), '') || n;
+  const keep = rest.filter(s => s && !PREP_SEG.test(s));
+  return [n, ...keep].join(', ');
+}
 const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2190}-\u{21FF}\u{2B00}-\u{2BFF}\uFE0F\u200D]/gu;
 
 function normaliseText(raw) {
-  let t = String(raw || '').replace(/\r/g, '\n').replace(/[\u00A0\u2009\u202F]/g, ' ').replace(/\u2044/g, '/');
+  let t = String(raw || '').replace(/\r|\u2028|\u2029/g, '\n').replace(/[\u00A0\u2009\u202F]/g, ' ').replace(/\u2044/g, '/');
   // "1½" → 1.5, "½" → 0.5
   t = t.replace(/(\d+)? ?([½¼¾⅓⅔⅛⅜⅝⅞⅕])/g, (m, whole, f) => (m.startsWith(' ') ? ' ' : '') + tidyNum((whole ? +whole : 0) + FRACS[f]));
   // A fraction the phone misread as "%": call it a half and flag it (the .5001 marks it as a guess)
@@ -3153,9 +3168,7 @@ function cleanLines(raw) {
 function ukName(name) {
   let n = name.replace(EMOJI_RE, '').replace(/\s+/g, ' ').trim().replace(/^of\s+/i, '').replace(/[.,;:]+$/, '').trim();
   UK_NAMES.forEach(([re, to]) => { n = n.replace(re, to); });
-  const m = n.match(new RegExp('^((?:freshly |finely |roughly |thinly )?(?:' + PREP + '))\\s+(.+)$', 'i'));
-  if (m && !/^(tomato|cooked (rice|chicken)|peanuts)/i.test(m[2]) && !/tomatoes/i.test(m[2])) n = m[2] + ', ' + m[1].toLowerCase();
-  return n;
+  return tidyIngredientName(n);
 }
 
 // One ingredient, e.g. "1.5 cups chicken broth" → { qty:'360', unit:'ml', name:'chicken stock' }
@@ -3230,6 +3243,12 @@ function splitIngredientLine(line) {
       (p => p && [p[0], p[2], p[1]])(part.match(new RegExp('^(.+?)\\s*[-,(]?\\s*(' + NUM + '\\s*(?:' + UNIT_RE + '))\\s+each\\)?$', 'i')));
     if (each) { each[2].split(/\s*,\s*(?:and\s+|&\s*)?|\s+&\s+|\s+and\s+/i).filter(Boolean).forEach(n => out.push(each[1] + ' ' + n)); return; }
     if (list) { part.split(/\s*,\s*(?:and\s+|&\s*)?|\s+&\s+|\s+and\s+/i).filter(Boolean).forEach(n => out.push(n)); return; }
+    // "Salt, pepper, oil" with no amounts is a list, unless what follows the comma is prep
+    if (!/\d/.test(part) && part.includes(',') && !/^juice/i.test(part)) {
+      const segs = part.split(/\s*,\s*(?:and\s+|&\s*)?/).filter(Boolean);
+      const extra = segs.slice(1).filter(x => !PREP_SEG.test(x) && !/^(optional|boneless|skinless|frozen|smoked|dried|cooked|fresh)/i.test(x) && x.split(' ').length <= 3);
+      if (extra.length && extra.length === segs.length - 1) { segs.forEach(x => out.push(...x.split(/\s+(?:&|and)\s+/i))); return; }
+    }
     if (/^salt\s*(?:&|and|\+|,)\s*(?:black )?pepper\b/i.test(part)) { out.push('salt', 'black pepper'); return; }
     out.push(part);
   });
@@ -3763,7 +3782,7 @@ async function scrapeRecipe() {
         // Prefer the aisle you've used before for this ingredient, then the importer's guess, then keyword rules
         const g = guessIngredient(ing.name || '');
         const aisle = (g.known && g.aisle) || (ing.aisle && ing.aisle !== 'Other' ? ing.aisle : null) || g.aisle || 'Other';
-        addIngredientRow(ing.qty || '1', ing.unit || '', ing.name || '', aisle, true);
+        addIngredientRow(ing.qty || '1', ing.unit || '', tidyIngredientName(ing.name), aisle, true);
       });
     }
 
