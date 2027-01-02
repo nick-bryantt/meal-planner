@@ -323,6 +323,33 @@ html, body { touch-action:pan-x pan-y; -webkit-text-size-adjust:100%; text-size-
 .ing-form-row { position:relative; touch-action:pan-y; }
 .ing-swipe { position:absolute; left:100%; top:0; bottom:8px; width:100%; margin-left:8px; border:none; border-radius:14px; background:var(--danger); color:#fff; font-size:15px; font-weight:700; text-align:left; padding:0 0 0 14px; }
 .will-delete .ing-swipe { filter:brightness(1.15); padding-left:26px; }
+/* Cooked / missed marks */
+.act.mk svg { width:18px; height:18px; box-sizing:content-box; padding:8px; border-radius:50%; background:var(--field); }
+.act.mk.mk-yes { color:var(--on-good); } .act.mk.mk-yes svg { background:var(--good); }
+.act.mk.mk-no { color:#fff; } .act.mk.mk-no svg { background:var(--danger); }
+.notice .act.mk { width:44px; height:44px; border:none; background:transparent; display:flex; align-items:center; justify-content:center; color:var(--text); }
+.notice.ask { background:var(--card); border:1px solid var(--ring); color:var(--text); }
+.notice.good { background:var(--good-tint); color:var(--text); flex-wrap:wrap; }
+.notice .two { display:flex; align-items:center; gap:4px; margin-left:auto; flex-shrink:0; }
+.notice .done-btn.ghost { background:transparent; color:inherit; text-decoration:underline; }
+.ask-x { min-height:44px; padding:0 6px; border:none; background:none; color:var(--muted); font-size:13px; font-weight:600; }
+.action-list .sub2.clip { flex-shrink:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#dayActionsList:has(.action-list) { background:none; border:none; border-radius:0; overflow:visible; }
+.stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:12px 0; }
+.stat { background:var(--card); border:1px solid var(--ring); border-radius:18px; padding:12px 14px; display:flex; flex-direction:column; gap:2px; }
+.stat b { font-size:28px; line-height:32px; font-weight:800; font-variant-numeric:tabular-nums; }
+.stat span { font-size:13px; color:var(--muted); font-weight:600; }
+.c-good { color:var(--good-ink); } .c-bad { color:var(--danger); }
+.hist-h { margin:18px 0 8px; }
+.hist-note { font-size:14px; line-height:20px; color:var(--muted); padding:2px 4px; }
+.hist-days + .hist-note { padding-top:10px; }
+.hist-day, .hist-row { display:flex; align-items:center; gap:12px; min-height:40px; padding:0 14px; font-size:14px; }
+.hist-row + .hist-row { border-top:1px solid var(--line); min-height:48px; }
+.hist-row { min-height:48px; }
+.hist-row .nm { flex:1; min-width:0; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hist-day .day { width:34px; font-weight:700; } .hist-day .v, .hist-row .v { color:var(--muted); font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.hist-day .v { width:48px; text-align:right; }
+.hist-day .bar { flex:1; height:8px; border-radius:4px; background:var(--field); overflow:hidden; } .hist-day .bar i { display:block; height:100%; border-radius:4px; background:var(--danger); }
 /* Compact recipe rows */
 .rlist { background:var(--card); border:1px solid var(--ring); border-radius:22px; overflow:hidden; }
 .rrow { display:flex; align-items:center; gap:12px; width:100%; min-height:60px; padding:8px 14px 8px 10px; border:none; border-top:1px solid var(--line); background:transparent; text-align:left; }
@@ -721,6 +748,16 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
   </div>
 
   <!-- DAY ACTIONS SHEET -->
+  <div class="modal-overlay" id="historySheet" onclick="if(event.target===this)closeSheet('historySheet')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="sheet-head">
+        <div><h2 id="historyTitle">Cooking history</h2></div>
+        <button class="close-x" aria-label="Close" onclick="closeSheet('historySheet')"><svg class="i" style="width:16px;height:16px"><use href="#i-x"/></svg></button>
+      </div>
+      <div id="historyBody"></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="dayActions" onclick="if(event.target===this)closeSheet('dayActions')">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dayActionsTitle">
       <div class="sheet-head">
@@ -944,7 +981,7 @@ body:has(#recipeModal.open) .toast { bottom:calc(var(--safe-bottom) + var(--kb, 
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" style="display:none"></button></div>
 
 <script>
-const APP_VERSION = '3.7';
+const APP_VERSION = '3.8';
 // ═══════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════
@@ -1193,6 +1230,10 @@ let settings = { deliveryDay: 6, fridgeDays: 2 }; // shop arrives Saturday; meat
 let ratings = {};                        // recipeId → { sum, count, last }
 let recipeSort = 'stale';
 let currentScreen = 'tonight';
+let diary = {};                          // cooked / missed, by date
+let weekOf = '';                         // the Sunday that "This week" starts on
+let nextShopChecked = {};                // ticks for next week's list (shopChecked is this week's)
+let lastWeek = null, newWeekNote = null; // the week before the last changeover, so it can be undone
 
 const DAYS = ['sunday', 'mon', 'tue', 'wed', 'thu', 'fri'];
 const DAY_SHORT = { sunday: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri' };
@@ -1375,7 +1416,10 @@ async function init() {
     loadFromLocal();
     showToast('Offline mode — using what\'s saved on this device');
   }
+  if (!weekOf) weekOf = currentWeekOf();
   rebuildIngredientIndex();
+  startNewWeekIfDue();
+  flushDiary();
   renderAll();
   checkImportHash();
 }
@@ -1389,6 +1433,10 @@ function applyMainState(s) {
   toddlerInShopList = s.toddlerInShopList !== undefined ? s.toddlerInShopList : true;
   staples = s.staples || [];
   shopChecked = s.shopChecked || {};
+  nextShopChecked = s.nextShopChecked || Object.assign({}, shopChecked); // before 3.8 both weeks shared one set of ticks
+  weekOf = s.weekOf || '2026-12-27';
+  lastWeek = s.lastWeek || null;
+  newWeekNote = s.newWeekNote || null;
   manualItems = s.manualItems || [];
   if (s.knownItems && s.knownItems.length > 0) knownItems = s.knownItems;
   customSynonyms = s.customSynonyms || {};
@@ -1417,6 +1465,8 @@ async function loadFromDB() {
   if (Array.isArray(dbAsda) && dbAsda.length > 0) asdaProducts = (dbAsda[0].data && dbAsda[0].data.products) || {};
   const dbRatings = await sbGet('app_state', 'select=*&key=eq.ratings&limit=1');
   if (Array.isArray(dbRatings) && dbRatings.length > 0) ratings = (dbRatings[0].data && dbRatings[0].data.ratings) || {};
+  const dbDiary = await sbGet('app_state', 'select=*&key=eq.diary&limit=1');
+  if (Array.isArray(dbDiary)) diary = applyDiary((dbDiary[0] && dbDiary[0].data && dbDiary[0].data.days) || {}, pendingDiary());
   saveToLocal();
 }
 
@@ -1429,17 +1479,18 @@ function loadFromLocal() {
       toddlerSlots = d.toddlerSlots || [null, null, null];
       asdaProducts = d.asdaProducts || {};
       ratings = d.ratings || {};
+      diary = d.diary || {};
     }
   } catch (e) { console.error('loadLocal', e); }
 }
 
 function mainStateData() {
-  return { weekPlan, locks, leftovers, toddlerSlots, toddlerInShopList, staples, shopChecked, manualItems, knownItems, customSynonyms, useThemes, dayThemes, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, shareIngredients, lowStaples, freezer, thawDone, settings };
+  return { weekPlan, locks, leftovers, toddlerSlots, toddlerInShopList, staples, shopChecked, manualItems, knownItems, customSynonyms, useThemes, dayThemes, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, shareIngredients, lowStaples, freezer, thawDone, settings, nextShopChecked, weekOf, lastWeek, newWeekNote };
 }
 
 function saveToLocal() {
   try {
-    localStorage.setItem('mealPlannerData', JSON.stringify(Object.assign({ recipes, asdaProducts, ratings }, mainStateData())));
+    localStorage.setItem('mealPlannerData', JSON.stringify(Object.assign({ recipes, asdaProducts, ratings, diary }, mainStateData())));
   } catch (e) { console.error('saveLocal', e); }
 }
 
@@ -1493,25 +1544,25 @@ function collectShopItems() {
   const allIngs = [];
   const days = ['sunday', 'mon', 'tue', 'wed', 'thu', 'fri'];
 
-  function collectFromWeek(plan, lefts, tSlots, suffix) {
+  function collectFromWeek(plan, lefts, tSlots, suffix, week) {
     days.forEach(day => {
       if (lefts[day]) return;
       const recipe = recipes.find(r => r.id === plan[day]);
       if (recipe && recipe.ingredients) {
-        recipe.ingredients.forEach(ing => allIngs.push({ ...ing, source: recipe.name + suffix }));
+        recipe.ingredients.forEach(ing => allIngs.push({ ...ing, week, source: recipe.name + suffix }));
       }
     });
     if (toddlerInShopList) {
       tSlots.forEach(id => {
         const recipe = recipes.find(r => r.id === id);
         if (recipe && recipe.ingredients) {
-          recipe.ingredients.forEach(ing => allIngs.push({ ...ing, source: recipe.name + ' (T)' + suffix }));
+          recipe.ingredients.forEach(ing => allIngs.push({ ...ing, week, source: recipe.name + ' (T)' + suffix }));
         }
       });
     }
   }
-  if (shopScope === 'this' || shopScope === 'both') collectFromWeek(weekPlan, leftovers, toddlerSlots, '');
-  if (shopScope === 'next' || shopScope === 'both') collectFromWeek(nextWeekPlan, nextWeekLeftovers, nextWeekToddlerSlots, shopScope === 'both' ? ' (next)' : '');
+  if (shopScope === 'this' || shopScope === 'both') collectFromWeek(weekPlan, leftovers, toddlerSlots, '', 'this');
+  if (shopScope === 'next' || shopScope === 'both') collectFromWeek(nextWeekPlan, nextWeekLeftovers, nextWeekToddlerSlots, shopScope === 'both' ? ' (next)' : '', 'next');
 
   const staplesLower = staples.map(s => s.toLowerCase());
   const filtered = allIngs.filter(ing => !staplesLower.some(s => ing.name.toLowerCase().includes(s)));
@@ -1524,9 +1575,10 @@ function collectShopItems() {
     const qtyStr = String(ing.qty ?? '').trim();
     const num = parseFloat(qtyStr);
     const isNum = /^\d+(\.\d+)?$/.test(qtyStr);
-    if (!combined[key]) combined[key] = { name: shopName(ing.name), parts: {}, extras: [], sources: new Set(), aisle: ing.aisle || 'Other', key };
+    if (!combined[key]) combined[key] = { name: shopName(ing.name), parts: {}, extras: [], sources: new Set(), weeks: new Set(), aisle: ing.aisle || 'Other', key };
     const c = combined[key];
     c.sources.add(ing.source);
+    c.weeks.add(ing.week);
     if (isNum) c.parts[unit] = (c.parts[unit] || 0) + num;
     else if (qtyStr) c.extras.push(qtyStr + (unit ? ' ' + unit : ''));
     else c.parts[unit] = (c.parts[unit] || 0) + 1;
@@ -1534,7 +1586,7 @@ function collectShopItems() {
 
   const items = Object.values(combined).map(c => {
     const { qty, unit } = partsToQty(c.parts, c.extras);
-    return { name: c.name, qty, unit, parts: c.parts, extras: c.extras, sources: c.sources, aisle: c.aisle, key: c.key, manual: false };
+    return { name: c.name, qty, unit, parts: c.parts, extras: c.extras, sources: c.sources, aisle: c.aisle, key: c.key, manual: false, weeks: [...c.weeks] };
   });
 
   manualItems.forEach(m => {
@@ -1555,7 +1607,10 @@ function collectShopItems() {
   items.forEach(it => {
     const k = it.name.toLowerCase().trim();
     it.checkKey = k;
-    it.checked = !!(shopChecked[k] || shopChecked[mergeKey(it.name)]);
+    if (!it.weeks) it.weeks = ['this', 'next'];
+    const ticks = tickMaps(it.weeks).map(t => t[k] || t[mergeKey(it.name)]);
+    it.checked = it.manual ? ticks.some(Boolean) : ticks.every(Boolean);
+    it.cleared = it.checked && ticks.every(t => !t || t === 'cleared');
   });
   return items;
 }
@@ -1867,7 +1922,8 @@ function generateWeek() {
 }
 
 async function generateWeekForView() {
-  if (viewingWeek === 'next') generateWeekInto(nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, 'next');
+  newWeekNote = null; lastWeek = null;
+  if (viewingWeek === 'next') { generateWeekInto(nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, 'next'); nextShopChecked = {}; }
   else generateWeek();
   renderAll();
   showToast((viewingWeek === 'next' ? 'Next week' : 'This week') + ' shuffled' + (shareIngredients ? ' · sharing ingredients' : ''));
@@ -2098,13 +2154,14 @@ function renderTonight() {
     if (r) {
       const ts = typeStyle(r);
       const rt = ratingOf(r.id);
-      const chip = tk === 'sunday' && hasTag(r, 'slow_cooker') ? 'Slow cooker' : (TYPE_INFO[r.meal_type] ? ts.label + ' night' : '');
+      const done = (diary[slotInfo('this', tk).key] || {}).s === 'cooked';
+      const chip = done ? 'Cooked' : tk === 'sunday' && hasTag(r, 'slow_cooker') ? 'Slow cooker' : (TYPE_INFO[r.meal_type] ? ts.label + ' night' : '');
       html += `<div class="hero">
         <div class="hero-top"><span class="hero-label">Tonight</span>${chip ? `<span class="chip-accent">${esc(chip)}</span>` : ''}</div>
         <div class="hero-title">${esc(r.name)}</div>
         <div class="hero-meta">${r.prep_time ? `<span>${r.prep_time} min</span>` : ''}<span>Serves 2</span>${rt !== null ? `<span>★ ${rt.toFixed(1)}</span>` : ''}</div>
         <div class="hero-actions">
-          <button class="go" onclick="openCook('${r.id}',{day:'${tk}',which:'this'})">Start cooking</button>
+          <button class="go" onclick="openCook('${r.id}',{day:'${tk}',which:'this'})">${done ? 'View recipe' : 'Start cooking'}</button>
           <button class="sq" aria-label="Swap tonight's meal" onclick="openSwap('${tk}','this')">${icon('shuffle')}</button>
         </div>
       </div>`;
@@ -2115,6 +2172,17 @@ function renderTonight() {
         <div class="hero-actions"><button class="go" onclick="openSwap('${tk}','this')">Pick something</button></div>
       </div>`;
     }
+  }
+
+  if (newWeekNote && lastWeek) {
+    html = `<div class="notice good"><div class="txt"><strong>It\u2019s a new week.</strong> ${newWeekNote === 'planned' ? 'The week you planned is now This week.' : 'Nothing was planned for it yet.'}</div>
+      <div class="two"><button class="done-btn ghost" onclick="undoNewWeek()">${newWeekNote === 'planned' ? 'Undo' : 'Reuse last plan'}</button><button class="done-btn" onclick="closeNewWeekNote()">OK</button></div></div>` + html;
+  }
+  const ask = yesterdayAsk();
+  if (ask) {
+    const k = jsq(ask.key);
+    html += `<div class="notice ask"><div class="txt">${ask.left ? 'Did you eat the' : 'Did you cook'} <strong>${esc(ask.left ? ask.name.replace(/^L/, 'l') : ask.name)}</strong> ${tk ? 'last night' : 'on Friday'}?</div>
+      <div class="two">${markButtons(ask.key, null, ask.left)}<button class="ask-x" onclick="skipAsk('${k}')">Skip</button></div></div>`;
   }
 
   getThawReminders().forEach(t => {
@@ -2196,11 +2264,20 @@ function renderPlan() {
       }
     } else { name = 'Nothing planned'; sub = 'Tap to choose'; quiet = true; }
     const locked = !!lks[d];
+    const info = which === 'this' && dayDate(which, d) <= startOfToday() ? slotInfo(which, d) : null;
+    const mark = info ? diary[info.key] : null;
+    const past = isPast(which, d);
+    if (past) {
+      const mv = info ? null : movedFrom(which, d);
+      if (mv) { name = mv.name; const t = dateOfISO(mv.to); sub = 'Moved to ' + WEEKDAY_NAMES[t.getDay()] + ' ' + t.getDate(); quiet = true; }
+      else if (!info) sub = '';
+      else { sub = markText(mark) || (isLeft ? 'Did you eat it?' : 'Did you cook it?'); subCls = ''; }
+    } else if (mark && mark.s) { sub = markText(mark); subCls = mark.s === 'cooked' ? 'shared' : ''; }
     return `<div class="day-row ${today ? 'today' : ''}">
       <div class="date"><span class="d1">${DAY_SHORT[d]}</span><span class="d2">${date}</span></div>
       <button class="main" onclick="openDayActions('${d}','${which}')"><span class="n ${quiet ? 'quiet' : ''}">${esc(name)}</span><span class="s ${subCls}">${locked && !isLeft ? `<span class="lk" aria-label="Locked">${icon('lock')}</span>` : ''}${esc(sub)}</span></button>
-      ${d === 'sunday' ? '<span class="act" aria-hidden="true"></span>' : `<button class="act ${isLeft ? 'left-on' : ''}" aria-pressed="${!!isLeft}" aria-label="Leftovers on ${DAY_LONG[d]}" onclick="openLeftoverPicker('${d}','${which}')">${icon('box')}</button>`}
-      <button class="act" aria-label="Swap ${DAY_LONG[d]}" onclick="openSwap('${d}','${which}')">${icon('shuffle')}</button>
+      ${past ? (info ? markButtons(info.key, mark, info.left) : '') : `${d === 'sunday' ? '<span class="act" aria-hidden="true"></span>' : `<button class="act ${isLeft ? 'left-on' : ''}" aria-pressed="${!!isLeft}" aria-label="Leftovers on ${DAY_LONG[d]}" onclick="openLeftoverPicker('${d}','${which}')">${icon('box')}</button>`}
+      <button class="act" aria-label="Swap ${DAY_LONG[d]}" onclick="openSwap('${d}','${which}')">${icon('shuffle')}</button>`}
     </div>`;
   }).join('');
 
@@ -2238,6 +2315,8 @@ function toggleLeftover(day) {
 
 // When a meal changes, the leftovers nights it was feeding change with it
 function mealChanged(which, day, oldId, newId) {
+  if (oldId && oldId !== newId) dropMark(which, day, oldId);
+  if (newId || !oldId) dropMark(which, day, null);
   if (!oldId || oldId === newId) return;
   const plan = planFor(which), lefts = leftoversFor(which);
   if (DAYS.some(d => plan[d] === oldId)) return;
@@ -2278,11 +2357,22 @@ function openDayActions(day, which) {
   const rows = [];
   if (r) rows.push(`<button onclick="closeSheet('dayActions');openCook('${r.id}',{day:'${day}',which:'${viewingWeek}'})">${icon('book')}View recipe</button>`);
   if (r && (!r.ingredients || !r.ingredients.length)) rows.push(`<button onclick="closeSheet('dayActions');editRecipe('${r.id}')">${icon('edit')}Add ingredients</button>`);
-  rows.push(`<button onclick="closeSheet('dayActions');openSwap('${day}','${viewingWeek}')">${icon('shuffle')}Suggest something else</button>`);
-  rows.push(`<button onclick="closeSheet('dayActions');openPickModal('${day}')">${icon('list')}Choose from all recipes</button>`);
-  rows.push(`<button onclick="closeSheet('dayActions');lazySwap('${day}')">${icon('moon')}Lazy night</button>`);
-  if (day !== 'sunday') rows.push(`<button onclick="closeSheet('dayActions');openLeftoverPicker('${day}','${viewingWeek}')">${icon('box')}${isLeft ? 'Change leftovers' : 'Leftovers night'}</button>`);
-  if (!isLeft) rows.push(`<button onclick="closeSheet('dayActions');toggleLock('${day}')">${icon(lks[day] ? 'unlock' : 'lock')}${lks[day] ? 'Unlock this day' : 'Lock this day'}</button>`);
+  const past = isPast(viewingWeek, day);
+  const info = past || isTodaySlot(viewingWeek, day) ? slotInfo(viewingWeek, day) : null;
+  if (info) {
+    const e = diary[info.key] || {}, k = jsq(info.key);
+    rows.push(`<button class="${e.s === 'cooked' ? 'current' : ''}" onclick="closeSheet('dayActions');markCooked('${k}')">${icon('check')}${e.s === 'cooked' ? (isLeft ? 'Eaten. Tap to undo' : 'Cooked. Tap to undo') : (isLeft ? 'We ate it' : 'We cooked it')}</button>`);
+    rows.push(`<button class="${e.s === 'missed' ? 'current' : ''}" onclick="closeSheet('dayActions');askMissed('${k}')">${icon('x')}${e.s === 'missed' ? 'Missed. Tap to undo' : 'We missed it'}</button>`);
+  }
+  if (r) rows.push(`<button onclick="openMovePicker('${day}','${viewingWeek}')">${icon('cal')}Move to another day</button>`);
+  if (past) rows.push(`<button onclick="closeSheet('dayActions');openPickModal('${day}');pickAsEaten=true">${icon('list')}We had something else</button>`);
+  else {
+    rows.push(`<button onclick="closeSheet('dayActions');openSwap('${day}','${viewingWeek}')">${icon('shuffle')}Suggest something else</button>`);
+    rows.push(`<button onclick="closeSheet('dayActions');openPickModal('${day}')">${icon('list')}Choose from all recipes</button>`);
+    rows.push(`<button onclick="closeSheet('dayActions');lazySwap('${day}')">${icon('moon')}Lazy night</button>`);
+    if (day !== 'sunday') rows.push(`<button onclick="closeSheet('dayActions');openLeftoverPicker('${day}','${viewingWeek}')">${icon('box')}${isLeft ? 'Change leftovers' : 'Leftovers night'}</button>`);
+    if (!isLeft) rows.push(`<button onclick="closeSheet('dayActions');toggleLock('${day}')">${icon(lks[day] ? 'unlock' : 'lock')}${lks[day] ? 'Unlock this day' : 'Lock this day'}</button>`);
+  }
   if (r || isLeft) rows.push(`<button class="danger" onclick="closeSheet('dayActions');clearMeal('${day}')">${icon('trash')}Clear this day</button>`);
   document.getElementById('dayActionsList').innerHTML = rows.join('');
   openSheet('dayActions');
@@ -2348,6 +2438,8 @@ function setLeftover(v) {
   if (!day) return;
   const lefts = leftoversFor(which), plan = planFor(which);
   closeSheet('dayActions');
+  if (plan[day]) dropMark(which, day, plan[day]);
+  dropMark(which, day, null);
   if (v) {
     lefts[day] = v;
     plan[day] = null;
@@ -2530,6 +2622,7 @@ function openPickModal(day) {
   openSheet('pickModal');
 }
 function closePickModal() {
+  pickAsEaten = false;
   closeSheet('pickModal');
   pickingDay = null;
 }
@@ -2547,7 +2640,10 @@ function renderPickList() {
       ${r.is_favourite ? `<span style="color:var(--accent)">${icon('heart', 16)}</span>` : ''}
     </div>`).join('') : '<p class="empty-note" style="padding:12px">No matching recipes.</p>';
 }
+let pickAsEaten = false; // "I had something else": the meal picked was eaten
 function pickRecipe(recipeId) {
+  const eaten = pickAsEaten, eatenDay = pickingDay;
+  pickAsEaten = false;
   if (typeof pickingDay === 'number') setActiveToddlerSlot(pickingDay, recipeId);
   else {
     const oldId = getActivePlan()[pickingDay];
@@ -2560,6 +2656,7 @@ function pickRecipe(recipeId) {
   renderAll();
   const r = byId(recipeId);
   showToast((r ? r.name : 'Recipe') + ' chosen');
+  if (eaten && typeof eatenDay === 'string') { const info = slotInfo('this', eatenDay); if (info && !(diary[info.key] && diary[info.key].s === 'cooked')) markCooked(info.key); }
 }
 
 // ═══════════════════════════════════════
@@ -2574,7 +2671,10 @@ function toggleHideTicked() {
   if (document.getElementById('asdaModal').classList.contains('open')) renderAsdaShop();
 }
 // "Clear the whole list" removes items from view; ticking only crosses them out
-function isCleared(i) { return i.checked && (shopChecked[i.checkKey] === 'cleared' || shopChecked[mergeKey(i.name)] === 'cleared'); }
+function isCleared(i) { return i.cleared; }
+// Each week keeps its own ticks. Things you added yourself belong to both.
+function tickMaps(weeks) { return weeks.map(w => w === 'next' ? nextShopChecked : shopChecked); }
+function scopeWeeks() { return shopScope === 'both' ? ['this', 'next'] : [shopScope]; }
 function visibleShopItems() { return collectShopItems().filter(i => !isCleared(i)); }
 function aisleOf(i) { return SHOP_AISLES.some(a => a[0] === i.aisle) ? i.aisle : 'Other'; }
 function aisleHead(aisle, items) {
@@ -2585,9 +2685,11 @@ function hideTickedRow(done) {
   return done ? `<div class="hide-row"><span>Hide ticked (${done})</span><button class="switch" role="switch" aria-checked="${hideTicked}" aria-label="Hide ticked items" onclick="toggleHideTicked()"></button></div>` : '';
 }
 function setTicked(item, on) {
-  delete shopChecked[mergeKey(item.name)];
-  delete shopChecked[item.name.toLowerCase().trim()];
-  if (on) shopChecked[item.checkKey] = true; else delete shopChecked[item.checkKey];
+  tickMaps(item.weeks).forEach(t => {
+    delete t[mergeKey(item.name)];
+    delete t[item.checkKey];
+    if (on) t[item.checkKey] = on;
+  });
 }
 
 function renderShopList() {
@@ -2643,8 +2745,11 @@ function toggleShopItem(key) {
 function clearCheckedShop() {
   // A new shop: any staples you've just bought go back to "Have"
   const before = lowStaples.length;
-  lowStaples = lowStaples.filter(n => !(shopChecked[n.toLowerCase().trim()] || shopChecked[mergeKey(n)]));
-  shopChecked = {};
+  const items = collectShopItems();
+  lowStaples = lowStaples.filter(n => !items.some(i => i.staple && i.name === n && i.checked));
+  items.forEach(i => setTicked(i, false));
+  if (shopScope !== 'next') shopChecked = {};
+  if (shopScope !== 'this') nextShopChecked = {};
   saveState();
   renderShopList();
   showToast('New shop started');
@@ -2653,8 +2758,7 @@ function clearCheckedShop() {
 function clearAllShop() {
   if (!confirm('Clear the whole shopping list? Items you added yourself are removed, and everything from the plan is cleared. "Start a new shop" brings the plan items back.')) return;
   manualItems = [];
-  shopChecked = {};
-  collectShopItems().forEach(i => { shopChecked[i.checkKey] = 'cleared'; });
+  collectShopItems().forEach(i => setTicked(i, 'cleared'));
   saveState();
   renderShopList();
   showToast('List cleared. Add any top-up items');
@@ -2905,6 +3009,7 @@ function renderCook() {
   const ts = typeStyle(r);
   const rt = ratingOf(r.id);
   const meta = [r.prep_time ? r.prep_time + ' min' : '', 'Serves 2', ts.label !== 'Any' ? ts.label : '', rt !== null ? '★ ' + rt.toFixed(1) : ''].filter(Boolean);
+  const tally = recipeTally(r.id);
   document.getElementById('cookHero').innerHTML = `
     <div class="bar">
       <button class="back" onclick="closeCook()">${icon('left', 22)}Back</button>
@@ -2916,7 +3021,7 @@ function renderCook() {
     </div>
     <div style="padding:0 4px;display:flex;flex-direction:column;gap:12px">
       <h1 class="hero-title" style="font-size:34px;line-height:36px">${esc(r.name)}</h1>
-      <div class="hero-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}<span>${esc(r.last_cooked ? 'Last cooked ' + lastCookedText(r) : 'Never cooked')}</span></div>
+      <div class="hero-meta">${meta.map(m => `<span>${esc(m)}</span>`).join('')}<span>${esc(r.last_cooked ? 'Last cooked ' + lastCookedText(r) : 'Never cooked')}</span>${tally.cooked || tally.missed ? `<span>Cooked ${tally.cooked} · missed ${tally.missed}</span>` : ''}</div>
     </div>`;
   const ings = r.ingredients || [];
   const nt = splitNotes(r.notes);
@@ -2946,19 +3051,29 @@ function setStars(n) {
 }
 async function cookedIt() {
   if (!cookCtx) return;
-  const r = byId(cookCtx.id);
-  const stars = cookCtx.stars;
+  const ctx = cookCtx;
+  const r = byId(ctx.id);
+  const stars = ctx.stars;
   if (!r) return closeCook();
-  r.last_cooked = todayISO();
-  const usedFromFreezer = useFreezerFor(r);
-  saveToLocal();
+  const today = todayISO();
+  let used = false;
+  if (isToddlerRecipe(r)) {
+    setLastCooked(r, today);
+    used = useFreezerFor(r);
+    if (used) saveState();
+  } else {
+    // Which planned day is this? The one it was opened from, or today's, or the latest unmarked day with this meal
+    const slots = DAYS.filter(d => dayDate('this', d) <= startOfToday()).reverse().map(d => slotInfo('this', d)).filter(x => x && x.id === r.id && !x.left);
+    const opened = ctx.which === 'this' && ctx.day ? slots.find(x => x.date === isoOf(dayDate('this', ctx.day))) : null;
+    const info = opened || slots.find(x => !(diary[x.key] && diary[x.key].s === 'cooked')) || { key: today + '|' + r.id, date: today, id: r.id, name: r.name };
+    const e = logCooked(info, opened ? opened.date : today);
+    used = !!(e.used && e.used.length);
+  }
   closeCook();
   renderAll();
-  showToast(r.name + ' logged' + (stars ? ' · ' + stars + '★' : '') + (usedFromFreezer ? ' · freezer updated' : ''));
+  showToast(r.name + ' logged' + (stars ? ' · ' + stars + '★' : '') + (used ? ' · freezer updated' : ''));
   if (hasTag(r, 'batch') || hasTag(r, 'freezer')) openFreezePrompt(r);
-  if (dbAvailable) await sbPut('recipes', r.id, { last_cooked: r.last_cooked });
   if (stars) await addRating(r.id, stars);
-  if (usedFromFreezer) await saveState();
   renderRecipes();
 }
 
@@ -3055,6 +3170,7 @@ function renderMore() {
     <div class="list">
       <button class="set-row" onclick="openStaplesModal()">${ic('box', 'var(--warn-tint)', 'var(--warn-ink)')}Cupboard staples<span class="val">${staples.length}${lowStaples.length ? ` · ${lowStaples.length} low` : ''}${icon('right', 16)}</span></button>
       <button class="set-row" onclick="openFreezer()">${ic('snow', 'var(--info-bg)', 'var(--info-ink)')}Freezer<span class="val">${freezerCount ? freezerCount + ' portions' : 'Empty'}${icon('right', 16)}</span></button>
+      <button class="set-row" onclick="openHistory()">${ic('check', 'var(--good-tint)', 'var(--good-ink)')}Cooking history<span class="val">${Object.values(diary).filter(e => e.s === 'cooked' && !e.left).length} cooked${icon('right', 16)}</span></button>
       <button class="set-row" onclick="openSheet('wcimSheet');renderWcim()">${ic('search', 'var(--good-tint)', 'var(--good-ink)')}What can I make?<span class="val">${icon('right', 16)}</span></button>
       <button class="set-row" onclick="openThemesModal()">${ic('sliders', 'var(--accent-tint)', 'var(--accent-ink)')}Day themes<span class="val">${useThemes ? 'On' : 'Off'}${icon('right', 16)}</span></button>
     </div>
@@ -3090,7 +3206,7 @@ function setSetting(k, v) {
 // BACKUP
 // ═══════════════════════════════════════
 function exportData() {
-  const data = Object.assign({ recipes, asdaProducts, ratings, exportDate: new Date().toISOString() }, mainStateData());
+  const data = Object.assign({ recipes, asdaProducts, ratings, diary, exportDate: new Date().toISOString() }, mainStateData());
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -3110,6 +3226,8 @@ async function importData(event) {
     if (!confirm('Restore this backup? It replaces your recipes and plan.')) return;
     recipes = data.recipes;
     applyMainState(data);
+    weekOf = currentWeekOf();
+    if (data.diary) saveDiary(data.diary);
     if (data.asdaProducts) asdaProducts = data.asdaProducts;
     if (data.ratings) ratings = data.ratings;
     if (dbAvailable) {
@@ -3618,6 +3736,405 @@ function checkImportHash() {
   importStatus('Tap Paste recipe text to bring in your screenshot.');
 }
 window.addEventListener('hashchange', checkImportHash);
+
+// ═══════════════════════════════════════
+// COOKING DIARY: what was planned, and whether it got cooked, missed or binned
+// ═══════════════════════════════════════
+// diary = { 'YYYY-MM-DD|recipeId' or 'YYYY-MM-DD|left': { s:'cooked'|'missed'|'moved'|null, id, name, left, why:'used'|'binned', to, prev, used } }
+function isoOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function dateOfISO(s) { return new Date(s + 'T00:00:00'); }
+function currentWeekOf() { return isoOf(weekSunday('this')); }
+function isPast(which, day) { return which === 'this' && dayDate(which, day) < startOfToday(); }
+function isTodaySlot(which, day) { return which === 'this' && day === todayKey(); }
+
+// The diary entry a day of the plan would have: its key and what was planned
+function slotInfo(which, day) {
+  const date = isoOf(dayDate(which, day));
+  if (day !== 'sunday' && leftoversFor(which)[day]) { const li = leftoverInfo(which, day); return { key: date + '|left', date, left: true, name: li.name, id: li.recipe ? li.recipe.id : null }; }
+  const r = byId(planFor(which)[day]);
+  return r ? { key: date + '|' + r.id, date, left: false, name: r.name, id: r.id, r } : null;
+}
+function movedFrom(which, day) {
+  const date = isoOf(dayDate(which, day)) + '|';
+  const k = Object.keys(diary).find(x => x.startsWith(date) && diary[x].s === 'moved');
+  return k ? diary[k] : null;
+}
+
+// Changes are merged into the latest saved diary, one at a time, so two phones don't overwrite each other.
+// Anything marked offline waits on the phone and is sent next time.
+let diaryQueue = Promise.resolve();
+function pendingDiary() { try { return JSON.parse(localStorage.getItem('mp_diary_pending')) || {}; } catch (e) { return {}; } }
+function applyDiary(into, changes) { Object.entries(changes).forEach(([k, v]) => { if (v === null) delete into[k]; else into[k] = v; }); return into; }
+function saveDiary(changes) {
+  if (!Object.keys(changes).length) return diaryQueue;
+  applyDiary(diary, changes);
+  try { localStorage.setItem('mp_diary_pending', JSON.stringify(Object.assign(pendingDiary(), changes))); } catch (e) {}
+  saveToLocal();
+  return flushDiary();
+}
+function flushDiary() {
+  diaryQueue = diaryQueue.then(async () => {
+    const send = pendingDiary();
+    if (!dbAvailable || !Object.keys(send).length) return;
+    const rows = await sbGet('app_state', 'select=*&key=eq.diary&limit=1');
+    if (!Array.isArray(rows)) return;
+    const days = applyDiary((rows[0] && rows[0].data && rows[0].data.days) || {}, send);
+    const ok = rows.length ? await sbPut('app_state', rows[0].id, { data: { days } }) : await sbPost('app_state', { key: 'diary', data: { days } });
+    if (!ok) return;
+    const left = pendingDiary();
+    Object.keys(send).forEach(k => { if (JSON.stringify(left[k]) === JSON.stringify(send[k])) delete left[k]; });
+    try { localStorage.setItem('mp_diary_pending', JSON.stringify(left)); } catch (e) {}
+    diary = applyDiary(days, left);
+    saveToLocal();
+  }).catch(e => console.error('diary', e));
+  return diaryQueue;
+}
+
+function setLastCooked(r, date) {
+  r.last_cooked = date;
+  saveToLocal();
+  if (dbAvailable) sbPut('recipes', r.id, { last_cooked: date });
+}
+// Undo what marking a day as cooked did: last-cooked date and freezer portions
+function undoCooked(e, date) {
+  const r = byId(e.id);
+  if (r && !e.left && r.last_cooked === (e.on || date)) setLastCooked(r, e.prev || null);
+  (e.used || []).forEach(u => { const f = freezer.find(x => x.name === u.name); if (f) f.qty += u.qty; else freezer.push({ id: 'f' + Date.now(), name: u.name, qty: u.qty }); });
+  if (e.used && e.used.length) saveState();
+}
+function logCooked(info, on) {
+  const old = diary[info.key];
+  if (old && old.s === 'cooked') return old;
+  const e = { s: 'cooked', id: info.id, name: info.name };
+  if (info.left) e.left = true;
+  else {
+    const r = byId(info.id);
+    e.prev = r.last_cooked || null;
+    if (on !== info.date) e.on = on;
+    const before = freezer.map(f => ({ name: f.name, qty: f.qty }));
+    if (useFreezerFor(r)) {
+      e.used = before.map(b => ({ name: b.name, qty: b.qty - ((freezer.find(f => f.name === b.name) || {}).qty || 0) })).filter(x => x.qty > 0);
+      saveState();
+    }
+    if (!r.last_cooked || r.last_cooked < on) setLastCooked(r, on);
+  }
+  saveDiary({ [info.key]: e });
+  return e;
+}
+// An entry from the Plan tab, or one already in the history
+function infoForKey(key) {
+  for (const d of DAYS) { const i = slotInfo('this', d); if (i && i.key === key) return i; }
+  const e = diary[key];
+  return e ? { key, date: key.split('|')[0], left: !!e.left, name: e.name, id: e.id } : null;
+}
+function markCooked(key) {
+  const info = infoForKey(key);
+  if (!info) return;
+  const e = diary[key];
+  if (e && e.s === 'cooked') {
+    undoCooked(e, info.date);
+    saveDiary({ [key]: { s: null, id: info.id, name: info.name, left: info.left || undefined } });
+  } else if (!info.left && !byId(info.id)) {
+    saveDiary({ [key]: { s: 'cooked', id: info.id, name: info.name } });
+  } else {
+    logCooked(info, info.date);
+    showToast(info.left ? 'Leftovers eaten' : info.name + ' cooked');
+  }
+  refreshDiaryViews();
+}
+function refreshDiaryViews() {
+  renderAll();
+  if (document.getElementById('historySheet').classList.contains('open')) renderHistory();
+}
+function askMissed(key) {
+  const info = infoForKey(key);
+  if (!info) return;
+  const e = diary[key];
+  if (e && e.s === 'missed') { saveDiary({ [key]: { s: null, id: info.id, name: info.name, left: info.left || undefined } }); return refreshDiaryViews(); }
+  const day = DAYS.find(d => { const i = slotInfo('this', d); return i && i.key === key; });
+  document.getElementById('dayActionsTitle').textContent = 'What happened to it?';
+  document.getElementById('dayActionsSub').textContent = info.name;
+  const k = jsq(key);
+  document.getElementById('dayActionsList').innerHTML = `
+    ${day && !info.left ? `<button onclick="openMovePicker('${day}','this')">${icon('cal')}Moved it to another day</button>` : ''}
+    <button onclick="markMissed('${k}','used')">${icon('snow')}Froze it or used it up</button>
+    <button class="danger" onclick="markMissed('${k}','binned')">${icon('trash')}Threw it away</button>`;
+  openSheet('dayActions');
+}
+function markMissed(key, why) {
+  const info = infoForKey(key);
+  closeSheet('dayActions');
+  if (!info) return;
+  const old = diary[key];
+  if (old && old.s === 'cooked') undoCooked(old, info.date);
+  saveDiary({ [key]: { s: 'missed', why, id: info.id, name: info.name, left: info.left || undefined } });
+  refreshDiaryViews();
+  showToast(why === 'binned' ? 'Logged as thrown away' : 'Logged as missed, not wasted');
+}
+function markText(e) {
+  if (!e || !e.s) return '';
+  if (e.s === 'cooked') return e.left ? 'Eaten' : 'Cooked';
+  if (e.s === 'missed') return e.why === 'binned' ? 'Missed · thrown away' : 'Missed · nothing wasted';
+  return '';
+}
+function markButtons(key, e, left) {
+  const k = jsq(key), c = e && e.s === 'cooked', m = e && e.s === 'missed';
+  return `<button class="act mk ${c ? 'mk-yes' : ''}" aria-pressed="${!!c}" aria-label="${left ? 'Eaten' : 'Cooked'}" onclick="markCooked('${k}')">${icon('check')}</button>
+    <button class="act mk ${m ? 'mk-no' : ''}" aria-pressed="${!!m}" aria-label="Missed" onclick="askMissed('${k}')">${icon('x')}</button>`;
+}
+// The meal on a day changed: a "cooked" mark no longer applies, but a missed meal was still missed
+function dropMark(which, day, oldId) {
+  const key = isoOf(dayDate(which, day)) + '|' + (oldId || 'left');
+  const e = diary[key];
+  if (!e || (e.s !== 'cooked' && e.s !== null)) return;
+  if (e.s === 'cooked') undoCooked(e, key.split('|')[0]);
+  saveDiary({ [key]: null });
+}
+
+// Tonight asks about yesterday once
+function yesterdayAsk() {
+  const y = startOfToday(); y.setDate(y.getDate() - 1);
+  if (y.getDay() === 6) return null;
+  const day = DAYS[y.getDay()];
+  const info = slotInfo('this', day);
+  if (!info || (diary[info.key] && diary[info.key].s)) return null;
+  try { if (localStorage.getItem('mp_ask_skip') === info.key) return null; } catch (e) {}
+  return info;
+}
+function skipAsk(key) { try { localStorage.setItem('mp_ask_skip', key); } catch (e) {} renderTonight(); }
+
+// ═══════════════════════════════════════
+// MOVE A MEAL TO ANOTHER DAY
+// ═══════════════════════════════════════
+const EMPTY_SLOT = { p: null, k: false, l: false };
+function getSlot(w, d) { return { p: planFor(w)[d] || null, k: !!locksFor(w)[d], l: d === 'sunday' ? false : (leftoversFor(w)[d] || false) }; }
+function putSlot(w, d, s) { planFor(w)[d] = s.p; locksFor(w)[d] = s.k; if (d !== 'sunday') leftoversFor(w)[d] = s.l; }
+function slotFull(s) { return !!(s.p || s.l); }
+function planSnap() { return JSON.stringify({ weekPlan, locks, leftovers, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, thawDone }); }
+function restorePlan(snap) {
+  const s = JSON.parse(snap);
+  weekPlan = s.weekPlan; locks = s.locks; leftovers = s.leftovers; nextWeekPlan = s.nextWeekPlan; nextWeekLocks = s.nextWeekLocks; nextWeekLeftovers = s.nextWeekLeftovers; thawDone = s.thawDone;
+}
+// Leftovers go two days after the meal, or the day after if that's taken. Never later.
+function placeLeftovers(w, day, v) {
+  const i = DAYS.indexOf(day);
+  for (const j of [i + 2, i + 1]) {
+    const d = DAYS[j];
+    if (d && !slotFull(getSlot(w, d)) && !(useThemes && dayThemes[d] === 'skip')) { leftoversFor(w)[d] = v; return d; }
+  }
+  return null;
+}
+function openMovePicker(day, which) {
+  const r = byId(planFor(which)[day]);
+  if (!r) return;
+  const past = isPast(which, day);
+  const today = startOfToday();
+  document.getElementById('dayActionsTitle').textContent = 'Move to…';
+  document.getElementById('dayActionsSub').textContent = r.name;
+  let html = '';
+  ['this', 'next'].forEach(w => {
+    const rows = DAYS.filter(d => dayDate(w, d) >= today && !(w === which && d === day)).map(d => {
+      const s = getSlot(w, d);
+      const own = s.l && s.l.from === r.id;
+      const there = s.l ? (own ? 'Its leftovers' : leftoverInfo(w, d).name) : (byId(s.p) || {}).name;
+      return `<button onclick="moveMeal('${which}','${day}','${w}','${d}')">${icon('cal')}${DAY_LONG[d]} ${dayDate(w, d).getDate()}<span class="sub2 clip">${there && !own ? (past ? 'Moves ' : 'Swaps with ') + esc(there) : own ? 'Its leftovers' : 'Free'}</span></button>`;
+    });
+    if (rows.length) html += `<div class="caption" style="margin:${html ? 14 : 0}px 0 6px">${w === 'this' ? 'This week' : 'Next week'}</div><div class="action-list">${rows.join('')}</div>`;
+  });
+  const list = document.getElementById('dayActionsList');
+  list.innerHTML = html;
+  openSheet('dayActions');
+}
+function moveMeal(fw, fd, tw, td) {
+  const id = planFor(fw)[fd], r = byId(id);
+  closeSheet('dayActions');
+  if (!r || (fw === tw && fd === td)) return;
+  const snap = planSnap(), past = isPast(fw, fd);
+  const all = ['this', 'next'].flatMap(w => DAYS.map(d => [w, d]));
+  const before = {}; all.forEach(([w, d]) => { before[w + ':' + d] = JSON.stringify(getSlot(w, d)); });
+  // Its leftovers nights come with it
+  let extra = null;
+  if (!all.some(([w, d]) => planFor(w)[d] === id && !(w === fw && d === fd))) {
+    all.forEach(([w, d]) => { const s = getSlot(w, d); if (s.l && s.l.from === id) { extra = extra || s.l; leftoversFor(w)[d] = false; } });
+  }
+  const src = getSlot(fw, fd), moved = [];
+  let lost = '';
+  if (past) {
+    // That day has gone, so whatever is in the way moves along to the next free day
+    putSlot(fw, fd, EMPTY_SLOT);
+    let carry = src, i = DAYS.indexOf(td);
+    for (; i < DAYS.length && carry; i++) {
+      const here = getSlot(tw, DAYS[i]);
+      putSlot(tw, DAYS[i], carry);
+      if (carry !== src && carry.p) moved.push([byId(carry.p), tw, DAYS[i]]);
+      carry = slotFull(here) ? here : null;
+    }
+    if (carry && carry.p) {
+      const free = tw === 'this' ? DAYS.find(d => !slotFull(getSlot('next', d))) : null;
+      if (free) { putSlot('next', free, Object.assign({}, carry, { l: false })); moved.push([byId(carry.p), 'next', free]); }
+      else lost = (byId(carry.p) || {}).name || '';
+    }
+  } else {
+    const there = getSlot(tw, td);
+    putSlot(tw, td, src);
+    putSlot(fw, fd, fd === 'sunday' && there.l ? EMPTY_SLOT : there);
+    if (there.p) moved.push([byId(there.p), fw, fd]);
+  }
+  // Leftovers that now come before the meal they're from have to move too
+  all.forEach(([w, d]) => {
+    const s = getSlot(w, d);
+    if (!s.l || !s.l.from) return;
+    const from = DAYS.find(x => planFor(w)[x] === s.l.from);
+    const gapOK = from && (DAYS.indexOf(d) - DAYS.indexOf(from) <= 2 || JSON.stringify(getSlot(w, from)) === before[w + ':' + from]);
+    if (from ? DAYS.indexOf(from) < DAYS.indexOf(d) && gapOK : (w === 'next' && DAYS.some(x => weekPlan[x] === s.l.from))) return;
+    leftoversFor(w)[d] = false;
+    if (from) placeLeftovers(w, from, s.l);
+  });
+  const night = extra ? placeLeftovers(tw, td, extra) : null;
+  all.forEach(([w, d]) => { if (JSON.stringify(getSlot(w, d)) !== before[w + ':' + d]) Object.keys(thawDone).forEach(k => { if (k.startsWith(w + ':' + d + ':')) delete thawDone[k]; }); });
+  const key = isoOf(dayDate(fw, fd)) + '|' + id, was = diary[key] || null;
+  if (past) {
+    if (was && was.s === 'cooked') undoCooked(was, key.split('|')[0]);
+    saveDiary({ [key]: { s: 'moved', id, name: r.name, to: isoOf(dayDate(tw, td)) } });
+  }
+  saveState();
+  renderAll();
+  const when = (w, d) => (w === 'next' ? 'next ' : '') + DAY_LONG[d];
+  const other = lost ? `. ${lost} didn\u2019t fit` : moved.length === 1 ? `. ${moved[0][0] ? moved[0][0].name : 'The other meal'} is now ${when(moved[0][1], moved[0][2])}` : moved.length ? `. ${moved.length} meals moved along` : '';
+  showToast(`Moved to ${when(tw, td)}${other}${extra && !night ? '. No free night for its leftovers' : ''}`, 'Undo', () => {
+    restorePlan(snap);
+    if (past) saveDiary({ [key]: was });
+    saveState();
+    renderAll();
+    showToast('Undone');
+  });
+}
+
+// ═══════════════════════════════════════
+// A NEW WEEK STARTS ON SUNDAY
+// ═══════════════════════════════════════
+const blankPlan = () => ({ sunday: null, mon: null, tue: null, wed: null, thu: null, fri: null });
+const blankLocks = () => ({ sunday: false, mon: false, tue: false, wed: false, thu: false, fri: false });
+const blankLefts = () => ({ mon: false, tue: false, wed: false, thu: false, fri: false });
+function startNewWeekIfDue() {
+  const now = currentWeekOf();
+  if (!weekOf || weekOf >= now || !recipes.length) return false;
+  const gap = Math.round((dateOfISO(now) - dateOfISO(weekOf)) / (7 * 864e5));
+
+  // Keep a dated record of what was planned, so last week can still be marked
+  const log = {};
+  const record = (plan, lefts, sunday) => DAYS.forEach((d, i) => {
+    const dt = dateOfISO(sunday); dt.setDate(dt.getDate() + i);
+    const date = isoOf(dt);
+    const v = d !== 'sunday' && lefts[d];
+    if (v) {
+      const r = byId(v.from);
+      if (!diary[date + '|left']) log[date + '|left'] = { s: null, left: true, id: r ? r.id : null, name: 'Leftover ' + (r ? r.name : v.freezer || 'meal') };
+    } else {
+      const r = byId(plan[d]);
+      if (r && !diary[date + '|' + r.id]) log[date + '|' + r.id] = { s: null, id: r.id, name: r.name };
+    }
+  });
+  record(weekPlan, leftovers, weekOf);
+  if (gap > 1) { const n = dateOfISO(weekOf); n.setDate(n.getDate() + 7); record(nextWeekPlan, nextWeekLeftovers, isoOf(n)); }
+
+  const planned = gap === 1 && (DAYS.some(d => nextWeekPlan[d]) || DAYS.some(d => d !== 'sunday' && nextWeekLeftovers[d]));
+  lastWeek = { weekPlan, locks, leftovers, toddlerSlots, shopChecked, nextWeekPlan, nextWeekLocks, nextWeekLeftovers, nextWeekToddlerSlots, nextShopChecked, manualItems, lowStaples, thawDone, gap };
+  // Things you added yourself stay unless they've been bought
+  const bought = n => [shopChecked, nextShopChecked].some(t => t[String(n).toLowerCase().trim()] || t[mergeKey(n)]);
+  manualItems = manualItems.filter(m => !bought(m.name));
+  lowStaples = lowStaples.filter(n => !bought(n));
+  const thaw = {};
+  if (gap === 1) Object.keys(thawDone).forEach(k => { if (k.startsWith('next:')) thaw['this:' + k.slice(5)] = true; });
+  thawDone = thaw;
+  if (gap === 1) { weekPlan = nextWeekPlan; locks = nextWeekLocks; leftovers = nextWeekLeftovers; toddlerSlots = nextWeekToddlerSlots; shopChecked = nextShopChecked; }
+  else { weekPlan = blankPlan(); locks = blankLocks(); leftovers = blankLefts(); toddlerSlots = [null, null, null]; shopChecked = {}; }
+  nextWeekPlan = blankPlan(); nextWeekLocks = blankLocks(); nextWeekLeftovers = blankLefts(); nextWeekToddlerSlots = [null, null, null]; nextShopChecked = {};
+  weekOf = now;
+  newWeekNote = planned ? 'planned' : 'empty';
+  viewingWeek = 'this';
+  saveDiary(log);
+  saveState();
+  return true;
+}
+function closeNewWeekNote() { newWeekNote = null; lastWeek = null; saveState(); renderTonight(); }
+function undoNewWeek() {
+  const L = lastWeek;
+  if (!L) return closeNewWeekNote();
+  if (newWeekNote === 'planned') {
+    weekPlan = L.weekPlan; locks = L.locks; leftovers = L.leftovers; toddlerSlots = L.toddlerSlots; shopChecked = L.shopChecked;
+    nextWeekPlan = L.nextWeekPlan; nextWeekLocks = L.nextWeekLocks; nextWeekLeftovers = L.nextWeekLeftovers; nextWeekToddlerSlots = L.nextWeekToddlerSlots; nextShopChecked = L.nextShopChecked;
+    manualItems = L.manualItems; lowStaples = L.lowStaples; thawDone = L.thawDone;
+  } else {
+    // Use the last plan again, as a fresh shop
+    const later = L.gap > 1 && DAYS.some(d => L.nextWeekPlan[d]);
+    weekPlan = later ? L.nextWeekPlan : L.weekPlan; locks = later ? L.nextWeekLocks : L.locks; leftovers = later ? L.nextWeekLeftovers : L.leftovers; toddlerSlots = later ? L.nextWeekToddlerSlots : L.toddlerSlots;
+  }
+  closeNewWeekNote();
+  renderAll();
+  showToast('Plan restored');
+}
+// Coming back to an app that was left open over the weekend: fetch the latest first, so an old copy never overwrites newer changes
+async function newWeekOnResume() {
+  if (!weekOf || weekOf >= currentWeekOf() || document.querySelector('.modal-overlay.open') || document.getElementById('cookView').classList.contains('open')) return;
+  if (!document.getElementById('appWrap').classList.contains('visible')) return;
+  if (dbAvailable) await loadFromDB();
+  if (startNewWeekIfDue()) renderAll();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') newWeekOnResume(); });
+
+// ═══════════════════════════════════════
+// COOKING HISTORY
+// ═══════════════════════════════════════
+let historyRange = '4w';
+function recipeTally(id) {
+  let cooked = 0, missed = 0;
+  Object.values(diary).forEach(e => { if (e.id === id && !e.left) { if (e.s === 'cooked') cooked++; else if (e.s === 'missed') missed++; } });
+  return { cooked, missed };
+}
+function openHistory() { renderHistory(); openSheet('historySheet'); document.querySelector('#historySheet .modal').scrollTop = 0; }
+function setHistoryRange(r) { historyRange = r; renderHistory(); }
+function diaryRows() {
+  const today = isoOf(startOfToday()), rows = {};
+  Object.entries(diary).forEach(([k, e]) => { const date = k.split('|')[0]; if (date <= today) rows[k] = { key: k, date, e, left: !!e.left, name: e.name }; });
+  DAYS.forEach(d => { if (isPast('this', d)) { const i = slotInfo('this', d); if (i && !rows[i.key]) rows[i.key] = { key: i.key, date: i.date, e: null, left: i.left, name: i.name }; } });
+  return Object.values(rows).sort((a, b) => b.date.localeCompare(a.date));
+}
+function renderHistory() {
+  const from = new Date(startOfToday()); from.setDate(from.getDate() - 28);
+  const all = diaryRows(), inRange = all.filter(x => historyRange === 'all' || x.date >= isoOf(from));
+  const meals = inRange.filter(x => !x.left && x.e);
+  const cooked = meals.filter(x => x.e.s === 'cooked'), missed = meals.filter(x => x.e.s === 'missed');
+  const binned = inRange.filter(x => x.e && x.e.s === 'missed' && x.e.why === 'binned');
+  const lefts = inRange.filter(x => x.left && x.e), eaten = lefts.filter(x => x.e.s === 'cooked').length, leftMissed = lefts.filter(x => x.e.s === 'missed').length;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  let html = `<div class="segmented" role="group" aria-label="Period"><button class="${historyRange === '4w' ? 'active' : ''}" aria-pressed="${historyRange === '4w'}" onclick="setHistoryRange('4w')">Last 4 weeks</button><button class="${historyRange === 'all' ? 'active' : ''}" aria-pressed="${historyRange === 'all'}" onclick="setHistoryRange('all')">All time</button></div>
+    <div class="stats"><div class="stat"><b class="c-good">${cooked.length}</b><span>Cooked</span></div><div class="stat"><b>${missed.length}</b><span>Missed</span></div><div class="stat"><b class="c-bad">${binned.length}</b><span>Thrown away</span></div></div>`;
+  if (eaten || leftMissed) html += `<div class="hist-note">Leftovers nights: ${eaten} eaten, ${leftMissed} missed</div>`;
+  if (!cooked.length && !missed.length) html += '<div class="empty-note">Nothing marked yet. Tick or cross a day below, or on the Plan tab.</div>';
+
+  // By day
+  const marked = cooked.length + missed.length;
+  if (marked >= 4) {
+    const by = DAYS.map((d, i) => { const on = x => dateOfISO(x.date).getDay() === i; return { d, c: cooked.filter(on).length, m: missed.filter(on).length }; });
+    html += '<div class="caption hist-h">Missed by day</div><div class="list hist-days">' + by.map(x => { const t = x.c + x.m; return `<div class="hist-day"><span class="day">${DAY_SHORT[x.d]}</span><span class="bar"><i style="width:${t ? Math.round(100 * x.m / t) : 0}%"></i></span><span class="v">${t ? `${x.m} of ${t}` : '–'}</span></div>`; }).join('') + '</div>';
+    const worst = by.filter(x => x.c + x.m >= 3 && x.m / (x.c + x.m) >= 0.5).sort((a, b) => b.m / (b.c + b.m) - a.m / (a.c + a.m))[0];
+    if (worst) html += `<div class="hist-note">You miss ${DAY_LONG[worst.d]} more often than not. Try a lazy meal there, or leave it free.</div>`;
+  }
+  const count = {};
+  missed.forEach(x => { const c = count[x.e.id || x.name] || (count[x.e.id || x.name] = { name: x.name, n: 0, b: 0 }); c.n++; if (x.e.why === 'binned') c.b++; });
+  const top = Object.values(count).sort((a, b) => b.n - a.n || b.b - a.b).slice(0, 5);
+  if (top.length) html += '<div class="caption hist-h">Most missed</div><div class="list">' + top.map(x => `<div class="hist-row"><span class="nm">${esc(x.name)}</span><span class="v">${plural(x.n, 'time')}${x.b ? ` · ${x.b} binned` : ''}</span></div>`).join('') + '</div>';
+
+  const recent = all.filter(x => x.date < isoOf(startOfToday()) || (x.e && x.e.s)).slice(0, 21);
+  if (recent.length) html += '<div class="caption hist-h">Recent days</div><div class="list">' + recent.map(x => {
+    const dt = dateOfISO(x.date);
+    const moved = x.e && x.e.s === 'moved';
+    const sub = moved ? 'Moved to ' + WEEKDAY_NAMES[dateOfISO(x.e.to).getDay()] + ' ' + fmtDayMonth(dateOfISO(x.e.to)) : markText(x.e) || 'Not marked';
+    return `<div class="day-row"><div class="date"><span class="d1">${WEEKDAY_NAMES[dt.getDay()].slice(0, 3)}</span><span class="d2">${dt.getDate()}</span></div><div class="main"><span class="n ${moved ? 'quiet' : ''}">${esc(x.name)}</span><span class="s">${esc(sub)}</span></div>${moved ? '' : markButtons(x.key, x.e, x.left)}</div>`;
+  }).join('') + '</div>';
+  document.getElementById('historyBody').innerHTML = html;
+}
 
 // ═══════════════════════════════════════
 // RECIPE MODAL
@@ -4849,7 +5366,8 @@ function confirmAsdaAdded(added) {
   asdaPending = null;
   document.getElementById('asdaConfirm').classList.remove('show');
   if (added && key) {
-    shopChecked[key] = true;
+    const got = asdaItems.find(i => i.checkKey === key);
+    if (got) setTicked(got, true);
     saveState();
   }
   renderAsdaShop();
